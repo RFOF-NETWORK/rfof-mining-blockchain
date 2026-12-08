@@ -109,8 +109,8 @@ export default function App() {
           <h2>Speicher mieten</h2>
           <form onSubmit={onStore}>
             <label>
-              Account
-              <input name="owner" defaultValue="alice" required />
+              Account (Maskierungsname)
+              <input name="owner" defaultValue={identity.account || "alice"} required />
             </label>
             <label>
               Daten (Text)
@@ -128,8 +128,8 @@ export default function App() {
           <h2>Cell-Verlängerung</h2>
           <form onSubmit={onRent}>
             <label>
-              Account
-              <input name="owner" defaultValue="alice" required />
+              Account (Maskierungsname)
+              <input name="owner" defaultValue={identity.account || "alice"} required />
             </label>
             <label>
               Cell-Adresse (hex)

@@ -195,6 +195,32 @@
 
     .session-bar b { color: var(--accent); }
 
+    .mask-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 16px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .mask-bar input {
+      background: #0b0f14;
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 13.5px;
+      font-family: ui-monospace, monospace;
+      width: 220px;
+    }
+
+    .mask-bar input:focus { outline: 1px solid var(--accent-2); }
+
     .logout {
       background: transparent;
       border: 1px solid var(--border);
@@ -452,6 +478,11 @@
         </span>
         <button class="logout" id="logout" type="button">Abmelden</button>
       </div>
+      <div class="mask-bar">
+        <span>Maskierungsname (öffentlich sichtbar):</span>
+        <input id="mask-input" maxlength="32" spellcheck="false" autocomplete="off">
+        <button class="logout" id="mask-save" type="button">Übernehmen</button>
+      </div>
 
       <div class="connect-grid">
         <button class="connect-btn ton" id="ton-connect" type="button">
@@ -510,6 +541,7 @@
     const AUTH_STORE = "rfof.offchain.accounts";
     const SESSION_KEY = "rfof.offchain.session";
     const SESSION_TOKEN = "rfof.offchain.token";
+    const MASK_STORE = "rfof.offchain.masks";
     const WALLET_STORE = "rfof.wallet.v1";
     const PHRASE_TTL_MS = 60000;
     const WALLET_URL = "web/wallet-ui/index.html";
@@ -564,6 +596,7 @@
     let rfofAddress = null;
     let phraseTimer = null;
     let wordlistPromise = null;
+    let maskName = null;
 
     const walletCreateForm = document.getElementById("wallet-create-form");
     const walletPassword = document.getElementById("wallet-password");
@@ -577,6 +610,8 @@
     const phraseBox = document.getElementById("phrase-box");
     const phraseHint = document.getElementById("phrase-hint");
     const solBtn = document.getElementById("sol-connect");
+    const maskInput = document.getElementById("mask-input");
+    const maskSaveBtn = document.getElementById("mask-save");
 
     function loadAccounts() {
       try {
@@ -612,8 +647,57 @@
       authHint.className = "hint" + (kind ? " " + kind : "");
     }
 
-    function showApp(username) {
+    function loadMasks() {
+      try {
+        return JSON.parse(localStorage.getItem(MASK_STORE)) || {};
+      } catch (err) {
+        return {};
+      }
+    }
+
+    function saveMasks(masks) {
+      localStorage.setItem(MASK_STORE, JSON.stringify(masks));
+    }
+
+    function randomMaskName() {
+      const bytes = crypto.getRandomValues(new Uint8Array(3));
+      return "anonym-" + toHex(bytes.buffer);
+    }
+
+    function maskFor(username, isManual) {
+      const masks = loadMasks();
+      if (masks[username]) return masks[username];
+      const mask = isManual ? username : randomMaskName();
+      masks[username] = mask;
+      saveMasks(masks);
+      return mask;
+    }
+
+    function renderMask() {
+      maskInput.value = maskName || "";
+    }
+
+    maskSaveBtn.addEventListener("click", () => {
+      const username = sessionStorage.getItem(SESSION_KEY) || "";
+      const mask = maskInput.value.trim();
+      if (!username) return;
+      if (!/^[A-Za-z0-9_-]{2,32}$/.test(mask)) {
+        setHint("Maskierungsname: 2-32 Zeichen (A-Z, 0-9, _ -).", "err");
+        return;
+      }
+      const masks = loadMasks();
+      masks[username] = mask;
+      saveMasks(masks);
+      maskName = mask;
+      renderMask();
+      maskSaveBtn.textContent = "Gespeichert ✓";
+      setTimeout(() => { maskSaveBtn.textContent = "Übernehmen"; }, 2000);
+    });
+
+    function showApp(username, isManual) {
       sessionUser.textContent = username;
+      maskName = maskFor(username, isManual !== false);
+      renderMask();
       authPanel.classList.add("hidden");
       appPanel.classList.remove("hidden");
       restoreWallet(username);
@@ -766,6 +850,8 @@
       }
       sessionStorage.removeItem(SESSION_TOKEN);
       sessionStorage.removeItem(SESSION_KEY);
+      maskName = null;
+      maskInput.value = "";
       tonAddress = null;
       web3Address = null;
       solAddress = null;
@@ -879,6 +965,7 @@
       params.set("account", username);
       const token = sessionStorage.getItem(SESSION_TOKEN);
       if (token) params.set("session", token);
+      if (maskName) params.set("account", maskName);
       if (rfofAddress) params.set("rfof", rfofAddress);
       if (tonAddress) params.set("ton", tonAddress);
       if (web3Address) params.set("evm", web3Address);
@@ -1166,7 +1253,7 @@
         sessionStorage.setItem(SESSION_KEY, body.username);
         sessionStorage.setItem(SESSION_TOKEN, body.token);
         setMode(true);
-        showApp(body.username);
+        showApp(body.username, false);
       } catch (err) {
         setHint("OAuth-Austausch fehlgeschlagen: " + err.message, "err");
       }

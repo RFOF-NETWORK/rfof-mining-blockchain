@@ -68,6 +68,20 @@ Ist die Node nicht erreichbar, fällt die Seite in einen **Offchain-Modus**
 pro Netz on-chain, der lokale Fallback ist rein offchain. Für produktiven Betrieb:
 `rfof-node run --tls-cert cert.pem --tls-key key.pem` (HTTPS).
 
+### Maskierungsname (Pseudonym)
+
+Jeder Account erhält zusätzlich zum echten Benutzernamen einen
+**Maskierungsnamen**, unter dem öffentliche Daten (Cells in der Wallet-UI,
+Owner-Felder) erscheinen:
+
+- Manuell registrierte Accounts (eigener Benutzername + Passwort, kein
+  Fremdanbieter) starten mit dem eigenen Benutzernamen als Maske.
+- Bei Login über einen Fremdanbieter (Google/GitHub/Telegram/Microsoft) wird
+  automatisch ein Fake-Name erzeugt (`anonym-<hex>`), den der Benutzer jederzeit
+  über „Übernehmen" durch einen eigenen Namen ersetzen kann.
+- Gespeichert wird die Maske pro Account in `localStorage`
+  (`rfof.offchain.masks`); die Wallet-UI erhält nur die Maske als Account.
+
 ### Social-Login (Google / GitHub / Telegram / Microsoft)
 
 Im Login-Panel gibt es zusätzlich OAuth-Buttons. Sie öffnen den
