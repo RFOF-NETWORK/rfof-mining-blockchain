@@ -106,22 +106,30 @@ mit `501 Not Implemented`.
 ### RFOF-Wallet in den Einstellungen
 
 Nach dem Login legt der Benutzer in „Einstellungen · RFOF-Wallet“ direkt zum
-Account (kein separates Identitätsobjekt) eine Wallet an:
+Account (kein separates Identitätsobjekt) **zwei Phrasen** an — daraus ergeben
+sich **zwei RFOF-Adressen**:
 
-- **BIP39-Phrase, 24 Wörter** (256 bit Entropie, offizielle
-  BIP39-Englisch-Wortliste aus `web/assets/bip39-english.js`)
+- **12-Wörter-Phrase** (128 bit Entropie, BIP39-Prüfsumme 4 bit) → RFOF-Adresse 1
+- **24-Wörter-Phrase** (256 bit Entropie, BIP39-Prüfsumme 8 bit) → RFOF-Adresse 2
+- Wortliste: offizielle BIP39-Englisch-Wortliste aus
+  `web/assets/bip39-english.js`
 - **Seed:** PBKDF2-HMAC-SHA512(mnemonic, „mnemonic“, 2048 Iterationen) —
   BIP39-Spezifikation
-- **RFOF-Adresse:** HKDF-SHA256-Subkey (`info = "RFOF/address/v1"`) →
+- **RFOF-Adressen:** HKDF-SHA256-Subkey (`info = "RFOF/address/v1"`) →
   Bech32-artige Base32-Kodierung mit Prüfsumme, Format
-  `rfof1…` (44 Zeichen)
-- **Speicherung:** die Phrase wird ausschließlich **AES-256-GCM-verschlüsselt**
-  abgelegt; der Schlüssel wird per **PBKDF2-HMAC-SHA256 (210.000 Iterationen,
-  16-Byte-Salt, 12-Byte-IV)** aus dem Wallet-Passwort abgeleitet
-- **Einsehen:** nur nach Passworteingabe, Anzeige mit 60-s-Auto-Ausblendung
-- Pro Account ein eigener `localStorage`-Schlüssel (`rfof.wallet.v1.<user>`);
-  TON-, EVM- und SOL-Adressen kommen von den verbundenen Wallets
-  (TON Connect, MetaMask, Phantom) und werden daneben angezeigt
+  `rfof1…` (44 Zeichen); beide Phrasen liefern unabhängige Adressen
+- **Speicherung:** beide Phrasen werden ausschließlich
+  **AES-256-GCM-verschlüsselt** abgelegt; der Schlüssel wird per
+  **PBKDF2-HMAC-SHA256 (210.000 Iterationen, 16-Byte-Salt, 12-Byte-IV)** aus
+  dem Wallet-Passwort abgeleitet
+- **Einsehen:** je Phrase nur nach Passworteingabe, Anzeige mit
+  60-s-Auto-Ausblendung
+- Pro Account ein eigener `localStorage`-Schlüssel (`rfof.wallet.v1.<user>`,
+  Format `{"12": …, "24": …}`); einzelne Phrasen können unabhängig voneinander
+  erzeugt werden. Bestehende Einzel-Records aus der vorherigen Version werden
+  automatisch als 24-Wörter-Phrase weiterverwendet. TON-, EVM- und
+  SOL-Adressen kommen von den verbundenen Wallets (TON Connect, MetaMask,
+  Phantom) und werden daneben angezeigt
 
 ## Simulation (Python)
 

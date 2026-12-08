@@ -6,7 +6,8 @@ export default function App() {
     const params = new URLSearchParams(window.location.search);
     return {
       account: params.get("account") || "",
-      rfof: params.get("rfof") || "",
+      rfof12: params.get("rfof12") || "",
+      rfof24: params.get("rfof24") || "",
       ton: params.get("ton") || "",
       evm: params.get("evm") || "",
       sol: params.get("sol") || "",
@@ -84,7 +85,8 @@ export default function App() {
             Account: <b>{identity.account || "-"}</b>
           </div>
           {[
-            ["RFOF", identity.rfof],
+            ["RFOF (12 W)", identity.rfof12],
+            ["RFOF (24 W)", identity.rfof24],
             ["TON", identity.ton],
             ["EVM (ETH)", identity.evm],
             ["SOL", identity.sol],

@@ -409,6 +409,29 @@
 
     .settings-line.ok { color: var(--accent); }
     .settings-line.err { color: var(--danger); }
+
+    .create-row {
+      display: flex;
+      gap: 10px;
+    }
+
+    .create-row button { flex: 1; }
+
+    .phrase-block {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 14px;
+      text-align: left;
+    }
+
+    .phrase-block h3 {
+      margin: 0 0 12px;
+      font-size: 14px;
+      color: var(--accent-2);
+    }
+
+    .phrase-block .form { max-width: none; }
   </style>
 </head>
 <body>
@@ -502,26 +525,43 @@
         <p class="settings-line" id="wallet-identity-status"></p>
         <div id="wallet-empty">
           <form class="form" id="wallet-create-form">
-            <label>Wallet-Passwort (verschlüsselt die Phrase)
+            <label>Wallet-Passwort (verschlüsselt die Phrasen)
               <input id="wallet-password" type="password" autocomplete="new-password"
                      placeholder="mindestens 8 Zeichen" required minlength="8">
             </label>
             <label>Wallet-Passwort wiederholen
               <input id="wallet-password2" type="password" autocomplete="new-password" required minlength="8">
             </label>
-            <button type="submit">RFOF-Wallet erzeugen (24-Wörter-Phrase)</button>
+            <div class="create-row">
+              <button type="submit" data-words="12">12-Wörter-Phrase erzeugen</button>
+              <button type="submit" data-words="24">24-Wörter-Phrase erzeugen</button>
+            </div>
           </form>
         </div>
         <div id="wallet-ready" class="hidden">
           <div class="chain-rows" id="chain-rows"></div>
-          <form class="form" id="phrase-reveal-form">
-            <label>Wallet-Passwort zum Einsehen der Phrase
-              <input id="reveal-password" type="password" autocomplete="current-password" required>
-            </label>
-            <button type="submit">RFOF-Phrase einsehen</button>
-          </form>
-          <p class="phrase-hint" id="phrase-hint"></p>
-          <pre id="phrase-box" class="phrase-box hidden"></pre>
+          <div class="phrase-block">
+            <h3>12-Wörter-Phrase (RFOF-Adresse 1)</h3>
+            <form class="form" data-reveal="12">
+              <label>Wallet-Passwort
+                <input data-reveal-password="12" type="password" autocomplete="current-password" required>
+              </label>
+              <button type="submit">RFOF-Phrase einsehen</button>
+            </form>
+            <p class="phrase-hint" data-hint="12"></p>
+            <pre class="phrase-box hidden" data-box="12"></pre>
+          </div>
+          <div class="phrase-block">
+            <h3>24-Wörter-Phrase (RFOF-Adresse 2)</h3>
+            <form class="form" data-reveal="24">
+              <label>Wallet-Passwort
+                <input data-reveal-password="24" type="password" autocomplete="current-password" required>
+              </label>
+              <button type="submit">RFOF-Phrase einsehen</button>
+            </form>
+            <p class="phrase-hint" data-hint="24"></p>
+            <pre class="phrase-box hidden" data-box="24"></pre>
+          </div>
         </div>
       </section>
 
@@ -593,22 +633,18 @@
     let tonAddress = null;
     let web3Address = null;
     let solAddress = null;
-    let rfofAddress = null;
-    let phraseTimer = null;
+    let phraseTimers = {};
+    let walletRecords = { "12": null, "24": null };
     let wordlistPromise = null;
     let maskName = null;
 
     const walletCreateForm = document.getElementById("wallet-create-form");
     const walletPassword = document.getElementById("wallet-password");
     const walletPassword2 = document.getElementById("wallet-password2");
-    const phraseRevealForm = document.getElementById("phrase-reveal-form");
-    const revealPassword = document.getElementById("reveal-password");
     const identityStatus = document.getElementById("wallet-identity-status");
     const walletEmpty = document.getElementById("wallet-empty");
     const walletReady = document.getElementById("wallet-ready");
     const chainRows = document.getElementById("chain-rows");
-    const phraseBox = document.getElementById("phrase-box");
-    const phraseHint = document.getElementById("phrase-hint");
     const solBtn = document.getElementById("sol-connect");
     const maskInput = document.getElementById("mask-input");
     const maskSaveBtn = document.getElementById("mask-save");
@@ -708,8 +744,9 @@
       appPanel.classList.add("hidden");
       authPanel.classList.remove("hidden");
       passwordInput.value = "";
-      rfofAddress = null;
-      hidePhrase();
+      walletRecords = { "12": null, "24": null };
+      hidePhrase("12");
+      hidePhrase("24");
       setHint("Ohne Login gibt es keine Weiterleitung. Nach dem Login werden TON Connect und Web3-Connect freigeschaltet.");
     }
 
@@ -855,8 +892,9 @@
       tonAddress = null;
       web3Address = null;
       solAddress = null;
-      rfofAddress = null;
-      hidePhrase();
+      walletRecords = { "12": null, "24": null };
+      hidePhrase("12");
+      hidePhrase("24");
       if (tonConnectUI) {
         try { tonConnectUI.disconnect(); } catch (err) {}
       }
@@ -871,7 +909,8 @@
 
     async function updateWalletStatus() {
       const parts = [];
-      if (rfofAddress) parts.push("RFOF: " + rfofAddress);
+      if (walletRecords["12"]) parts.push("RFOF(12): " + walletRecords["12"].address);
+      if (walletRecords["24"]) parts.push("RFOF(24): " + walletRecords["24"].address);
       if (tonAddress) parts.push("TON: " + tonAddress);
       if (web3Address) parts.push("Web3: " + web3Address);
       if (solAddress) parts.push("SOL: " + solAddress);
@@ -966,7 +1005,8 @@
       const token = sessionStorage.getItem(SESSION_TOKEN);
       if (token) params.set("session", token);
       if (maskName) params.set("account", maskName);
-      if (rfofAddress) params.set("rfof", rfofAddress);
+      if (walletRecords["12"]) params.set("rfof12", walletRecords["12"].address);
+      if (walletRecords["24"]) params.set("rfof24", walletRecords["24"].address);
       if (tonAddress) params.set("ton", tonAddress);
       if (web3Address) params.set("evm", web3Address);
       if (solAddress) params.set("sol", solAddress);
@@ -1001,12 +1041,13 @@
       return wordlistPromise;
     }
 
-    async function generateMnemonic() {
+    async function generateMnemonic(wordCount) {
       await ensureWordlist();
       const words = window.BIP39_ENGLISH_WORDS;
-      const entropy = crypto.getRandomValues(new Uint8Array(32));
+      const entropyLen = wordCount === 12 ? 16 : 32;
+      const entropy = crypto.getRandomValues(new Uint8Array(entropyLen));
       const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", entropy));
-      const bits = bytesToBits(entropy) + bytesToBits(digest).slice(0, 8);
+      const bits = bytesToBits(entropy) + bytesToBits(digest).slice(0, (entropyLen * 8) / 32);
       return bits.match(/.{11}/g).map((chunk) => words[parseInt(chunk, 2)]).join(" ");
     }
 
@@ -1079,12 +1120,22 @@
       return WALLET_STORE + "." + (sessionStorage.getItem(SESSION_KEY) || "");
     }
 
-    function loadWalletRecord() {
+    function loadWalletRecords() {
       try {
-        return JSON.parse(localStorage.getItem(walletStoreKey())) || null;
+        const raw = JSON.parse(localStorage.getItem(walletStoreKey())) || null;
+        if (!raw) return { "12": null, "24": null };
+        if (raw.data && raw.iv) return { "12": null, "24": raw };
+        return { "12": raw["12"] || null, "24": raw["24"] || null };
       } catch (err) {
-        return null;
+        return { "12": null, "24": null };
       }
+    }
+
+    function saveWalletRecords() {
+      const payload = {};
+      if (walletRecords["12"]) payload["12"] = walletRecords["12"];
+      if (walletRecords["24"]) payload["24"] = walletRecords["24"];
+      localStorage.setItem(walletStoreKey(), JSON.stringify(payload));
     }
 
     function setIdentityStatus(text, kind) {
@@ -1093,24 +1144,24 @@
     }
 
     function restoreWallet(username) {
-      const record = loadWalletRecord();
-      if (record && record.address) {
-        rfofAddress = record.address;
-        walletEmpty.classList.add("hidden");
-        walletReady.classList.remove("hidden");
-        setIdentityStatus("RFOF-Wallet zu diesem Account gespeichert (Phrase AES-256-GCM verschluesselt).");
-      } else {
-        rfofAddress = null;
-        walletEmpty.classList.remove("hidden");
-        walletReady.classList.add("hidden");
-        setIdentityStatus("Noch keine RFOF-Wallet fuer diesen Account erzeugt.");
-      }
+      walletRecords = loadWalletRecords();
+      const has12 = !!walletRecords["12"];
+      const has24 = !!walletRecords["24"];
+      walletReady.classList.toggle("hidden", !has12 && !has24);
+      walletEmpty.classList.toggle("hidden", has12 && has24);
+      const parts = [];
+      if (has12) parts.push("12 Woerter");
+      if (has24) parts.push("24 Woerter");
+      setIdentityStatus(parts.length
+        ? "RFOF-Phrasen zu diesem Account: " + parts.join(" + ") + " (AES-256-GCM verschluesselt)."
+        : "Noch keine RFOF-Phrase fuer diesen Account erzeugt.");
       updateWalletStatus();
     }
 
     function renderChainRows() {
       const rows = [
-        { name: "RFOF", value: rfofAddress },
+        { name: "RFOF (12 W)", value: walletRecords["12"] && walletRecords["12"].address },
+        { name: "RFOF (24 W)", value: walletRecords["24"] && walletRecords["24"].address },
         { name: "TON", value: tonAddress },
         { name: "EVM (ETH)", value: web3Address },
         { name: "SOL", value: solAddress },
@@ -1136,6 +1187,8 @@
 
     walletCreateForm.addEventListener("submit", async (event) => {
       event.preventDefault();
+      const submitter = event.submitter;
+      const words = submitter && submitter.dataset.words === "12" ? "12" : "24";
       const password = walletPassword.value;
       if (password !== walletPassword2.value) {
         setIdentityStatus("Wallet-Passwoerter stimmen nicht ueberein.", "err");
@@ -1146,57 +1199,68 @@
         return;
       }
       try {
-        walletCreateForm.querySelector("button").disabled = true;
-        setIdentityStatus("Erzeuge BIP39-Phrase (24 Woerter, 256 bit Entropie) ...");
-        const mnemonic = await generateMnemonic();
+        walletCreateForm.querySelectorAll("button").forEach((b) => { b.disabled = true; });
+        setIdentityStatus("Erzeuge BIP39-Phrase (" + words + " Woerter, " + (words === "12" ? 128 : 256) + " bit Entropie) ...");
+        const mnemonic = await generateMnemonic(Number(words));
         const seed = await mnemonicToSeed(mnemonic);
         const address = await rfofAddressFrom(seed);
         const record = await encryptPhrase(password, mnemonic);
         record.address = address;
-        localStorage.setItem(walletStoreKey(), JSON.stringify(record));
-        rfofAddress = address;
-        walletEmpty.classList.add("hidden");
+        record.words = Number(words);
+        walletRecords[words] = record;
+        saveWalletRecords();
+        walletEmpty.classList.toggle("hidden", !!walletRecords["12"] && !!walletRecords["24"]);
         walletReady.classList.remove("hidden");
-        setIdentityStatus("RFOF-Wallet erzeugt. Die Phrase liegt nur AES-256-GCM verschluesselt ab.", "ok");
+        setIdentityStatus(words + "-Woerter-Phrase erzeugt. Sie liegt nur AES-256-GCM verschluesselt ab.", "ok");
         updateWalletStatus();
       } catch (err) {
         setIdentityStatus("Fehler: " + err.message, "err");
       } finally {
-        walletCreateForm.querySelector("button").disabled = false;
+        walletCreateForm.querySelectorAll("button").forEach((b) => { b.disabled = false; });
         walletPassword.value = "";
         walletPassword2.value = "";
       }
     });
 
-    function hidePhrase() {
-      if (phraseTimer) {
-        clearTimeout(phraseTimer);
-        phraseTimer = null;
+    function hidePhrase(words) {
+      const box = document.querySelector('[data-box="' + words + '"]');
+      const hint = document.querySelector('[data-hint="' + words + '"]');
+      const input = document.querySelector('[data-reveal-password="' + words + '"]');
+      if (!box) return;
+      if (phraseTimers[words]) {
+        clearTimeout(phraseTimers[words]);
+        phraseTimers[words] = null;
       }
-      phraseBox.textContent = "";
-      phraseBox.classList.add("hidden");
-      revealPassword.value = "";
-      phraseHint.textContent = "";
-      phraseHint.className = "phrase-hint";
+      box.textContent = "";
+      box.classList.add("hidden");
+      input.value = "";
+      hint.textContent = "";
+      hint.className = "phrase-hint";
     }
 
-    phraseRevealForm.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      const record = loadWalletRecord();
-      if (!record) return;
-      try {
-        const mnemonic = await decryptPhrase(revealPassword.value, record);
-        phraseBox.textContent = mnemonic;
-        phraseBox.classList.remove("hidden");
-        phraseHint.textContent = "Die Phrase wird in 60 s automatisch ausgeblendet.";
-        phraseHint.className = "phrase-hint";
-        if (phraseTimer) clearTimeout(phraseTimer);
-        phraseTimer = setTimeout(hidePhrase, PHRASE_TTL_MS);
-      } catch (err) {
-        phraseBox.classList.add("hidden");
-        phraseHint.textContent = "Falsches Wallet-Passwort.";
-        phraseHint.className = "phrase-hint err";
-      }
+    document.querySelectorAll("form[data-reveal]").forEach((form) => {
+      const words = form.dataset.reveal;
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const record = walletRecords[words];
+        if (!record) return;
+        const input = form.querySelector("input");
+        const hint = document.querySelector('[data-hint="' + words + '"]');
+        const box = document.querySelector('[data-box="' + words + '"]');
+        try {
+          const mnemonic = await decryptPhrase(input.value, record);
+          box.textContent = mnemonic;
+          box.classList.remove("hidden");
+          hint.textContent = "Die Phrase wird in 60 s automatisch ausgeblendet.";
+          hint.className = "phrase-hint";
+          if (phraseTimers[words]) clearTimeout(phraseTimers[words]);
+          phraseTimers[words] = setTimeout(() => hidePhrase(words), PHRASE_TTL_MS);
+        } catch (err) {
+          box.classList.add("hidden");
+          hint.textContent = "Falsches Wallet-Passwort.";
+          hint.className = "phrase-hint err";
+        }
+      });
     });
 
     document.querySelectorAll(".oauth-btn").forEach((btn) => {
