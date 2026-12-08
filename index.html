@@ -207,6 +207,22 @@
 
     .logout:hover { color: var(--danger); border-color: var(--danger); }
 
+    .mode-badge {
+      margin-left: 8px;
+      font-size: 11px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      border-radius: 999px;
+      padding: 2px 9px;
+      border: 1px solid var(--accent);
+      color: var(--accent);
+    }
+
+    .mode-badge.offline {
+      border-color: #f6851b;
+      color: #f6851b;
+    }
+
     .connect-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -324,7 +340,9 @@
     <section id="app-panel" class="panel hidden">
       <h2>Angemeldet — Wallet verbinden</h2>
       <div class="session-bar">
-        <span>Benutzer: <b id="session-user"></b></span>
+        <span>Benutzer: <b id="session-user"></b>
+          <span id="auth-mode" class="mode-badge"></span>
+        </span>
         <button class="logout" id="logout" type="button">Abmelden</button>
       </div>
 
@@ -351,6 +369,7 @@
   <script>
     const AUTH_STORE = "rfof.demo.accounts";
     const SESSION_KEY = "rfof.demo.session";
+    const SESSION_TOKEN = "rfof.demo.token";
     const WALLET_URL = "web/wallet-ui/index.html";
 
     const authPanel = document.getElementById("auth-panel");
@@ -439,11 +458,53 @@
       setHint("Neuen App-Account anlegen: Benutzername + Passwort (min. 8 Zeichen).");
     });
 
+    const AUTH_API = "/api/account";
+
+    async function apiRegister(username, password) {
+      const res = await fetch(AUTH_API + "/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const err = new Error(body.error || res.statusText);
+        err.status = res.status;
+        throw err;
+      }
+      return body;
+    }
+
+    async function apiLogin(username, password) {
+      const res = await fetch(AUTH_API + "/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const err = new Error(body.error || res.statusText);
+        err.status = res.status;
+        throw err;
+      }
+      return body;
+    }
+
+    function setMode(onChain) {
+      const badge = document.getElementById("auth-mode");
+      if (onChain) {
+        badge.textContent = "On-Chain · eigene Cloud";
+        badge.className = "mode-badge";
+      } else {
+        badge.textContent = "Offline-Demo · nur lokal";
+        badge.className = "mode-badge offline";
+      }
+    }
+
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       const username = usernameInput.value.trim();
       const password = passwordInput.value;
-      const accounts = loadAccounts();
 
       if (!/^[A-Za-z0-9_-]{2,32}$/.test(username)) {
         setHint("Benutzername: 2-32 Zeichen (A-Z, 0-9, _ -).", "err");
@@ -454,23 +515,43 @@
         return;
       }
 
+      try {
+        if (mode === "register") {
+          await apiRegister(username, password);
+          setHint("Account on-chain in der eigenen Cloud registriert.", "ok");
+        }
+        const login = await apiLogin(username, password);
+        sessionStorage.setItem(SESSION_KEY, username);
+        sessionStorage.setItem(SESSION_TOKEN, login.token);
+        setMode(true);
+        showApp(username);
+        return;
+      } catch (err) {
+        if (err.status) {
+          setHint("Node: " + err.message, "err");
+          return;
+        }
+      }
+
+      const accounts = loadAccounts();
       if (mode === "register") {
         if (accounts[username]) {
-          setHint("Dieser Benutzername ist bereits festgelegt - bitte anmelden.", "err");
+          setHint("Lokal bereits vorhanden - bitte anmelden.", "err");
           return;
         }
         const salt = randomSalt();
         accounts[username] = { salt, hash: await hashPassword(password, salt) };
         saveAccounts(accounts);
-        setHint("Account '" + username + "' festgelegt und angemeldet.", "ok");
+        setHint("Node nicht erreichbar - Account nur lokal als Offline-Demo gespeichert.", "ok");
         sessionStorage.setItem(SESSION_KEY, username);
+        setMode(false);
         showApp(username);
         return;
       }
 
       const record = accounts[username];
       if (!record) {
-        setHint("Unbekannter Benutzername - lege zuerst einen Account fest.", "err");
+        setHint("Unbekannter Benutzername und Node nicht erreichbar.", "err");
         return;
       }
       const hash = await hashPassword(password, record.salt);
@@ -478,12 +559,23 @@
         setHint("Falsches Passwort.", "err");
         return;
       }
-      setHint("Willkommen zurueck, " + username + "!", "ok");
+      setHint("Offline-Demo-Login (Node nicht erreichbar).", "ok");
       sessionStorage.setItem(SESSION_KEY, username);
+      setMode(false);
       showApp(username);
     });
 
-    logoutBtn.addEventListener("click", () => {
+    logoutBtn.addEventListener("click", async () => {
+      const token = sessionStorage.getItem(SESSION_TOKEN);
+      if (token) {
+        try {
+          await fetch(AUTH_API + "/logout", {
+            method: "POST",
+            headers: { "X-RFOF-Session": token },
+          });
+        } catch (err) {}
+      }
+      sessionStorage.removeItem(SESSION_TOKEN);
       sessionStorage.removeItem(SESSION_KEY);
       tonAddress = null;
       web3Address = null;
@@ -570,6 +662,8 @@
       const username = sessionStorage.getItem(SESSION_KEY) || "";
       const params = new URLSearchParams();
       params.set("account", username);
+      const token = sessionStorage.getItem(SESSION_TOKEN);
+      if (token) params.set("session", token);
       if (tonAddress) params.set("ton", tonAddress);
       if (web3Address) params.set("evm", web3Address);
       event.currentTarget.href = WALLET_URL + "?" + params.toString();

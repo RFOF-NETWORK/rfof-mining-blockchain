@@ -70,11 +70,20 @@ func runCmd(args []string) {
 	staticDir := fs.String("static", "", "directory with the wallet UI")
 	validators := fs.Int("validators", 4, "seed validators")
 	stake := fs.Uint64("stake", 10_000, "seed stake per validator")
+	tlsCert := fs.String("tls-cert", "", "TLS certificate (enables HTTPS; recommended in production)")
+	tlsKey := fs.String("tls-key", "", "TLS private key")
 	fs.Parse(args)
 
 	bc := buildChain(*validators, *stake)
 	server := api.NewServer(bc, *staticDir)
-	fmt.Printf("rfof-node listening on %s (validators=%d, stake each=%d)\n", *addr, *validators, *stake)
+	scheme := "http"
+	if *tlsCert != "" && *tlsKey != "" {
+		scheme = "https"
+	}
+	fmt.Printf("rfof-node listening on %s://%s (validators=%d, stake each=%d)\n", scheme, *addr, *validators, *stake)
+	if *tlsCert != "" && *tlsKey != "" {
+		log.Fatal(http.ListenAndServeTLS(*addr, *tlsCert, *tlsKey, server.Mux))
+	}
 	log.Fatal(http.ListenAndServe(*addr, server.Mux))
 }
 

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/RFOF-NETWORK/rfof-mining-blockchain/node/accounts"
 	"github.com/RFOF-NETWORK/rfof-mining-blockchain/node/cell"
 	"github.com/RFOF-NETWORK/rfof-mining-blockchain/node/pows"
 	"github.com/RFOF-NETWORK/rfof-mining-blockchain/node/storage"
@@ -18,6 +19,8 @@ var (
 	ErrNoCandidate    = errors.New("chain: no valid PoWS candidate")
 	ErrBadHeight      = errors.New("chain: height mismatch")
 	ErrNotStaked      = errors.New("chain: validator has no stake")
+	ErrDuplicateUser  = errors.New("chain: username already registered")
+	ErrUnknownUser    = errors.New("chain: username not registered")
 	TargetSlotTime    = 6.0
 	RentPricePerCell  = 10
 	RentBlocksPerUnit = 100
@@ -28,6 +31,7 @@ type OpKind uint8
 const (
 	OpStore OpKind = iota
 	OpRent
+	OpRegister
 )
 
 type Op struct {
@@ -54,6 +58,7 @@ type Block struct {
 type State struct {
 	Balances      map[string]uint64
 	Stakes        map[string]uint64
+	Accounts      map[string]*accounts.Record
 	EcosystemFund uint64
 	Burned        uint64
 	Height        uint64
@@ -73,6 +78,7 @@ func Genesis() *Blockchain {
 		State: State{
 			Balances:   make(map[string]uint64),
 			Stakes:     make(map[string]uint64),
+			Accounts:   make(map[string]*accounts.Record),
 			Storage:    storage.NewStore(),
 			Difficulty: 10_000,
 		},
@@ -114,6 +120,12 @@ func (bc *Blockchain) opCells(ops []Op) ([]*cell.Cell, error) {
 			cells = append(cells, c)
 		case OpRent:
 			c, err := cell.New(op.Address)
+			if err != nil {
+				return nil, err
+			}
+			cells = append(cells, c)
+		case OpRegister:
+			c, err := cell.New(op.Data)
 			if err != nil {
 				return nil, err
 			}
@@ -250,6 +262,15 @@ func (bc *Blockchain) apply(b *Block) error {
 			if err := bc.State.Storage.Rent(addr, b.Height, op.Blocks); err != nil {
 				return err
 			}
+		case OpRegister:
+			rec, err := accounts.ParseRecord(op.Data)
+			if err != nil {
+				return err
+			}
+			if _, exists := bc.State.Accounts[rec.Username]; exists {
+				return ErrDuplicateUser
+			}
+			bc.State.Accounts[rec.Username] = rec
 		}
 	}
 

@@ -4,23 +4,42 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
+	"sync"
+	"time"
 
+	"github.com/RFOF-NETWORK/rfof-mining-blockchain/node/accounts"
 	"github.com/RFOF-NETWORK/rfof-mining-blockchain/node/cell"
 	"github.com/RFOF-NETWORK/rfof-mining-blockchain/node/chain"
 	"github.com/RFOF-NETWORK/rfof-mining-blockchain/node/pows"
 	"github.com/RFOF-NETWORK/rfof-mining-blockchain/node/storage"
 )
 
+const sessionHeader = "X-RFOF-Session"
+
+var ErrNoRegistrar = errors.New("api: no staked validator available as registrar")
+
 type Server struct {
-	Chain *chain.Blockchain
-	Mux   *http.ServeMux
+	Chain    *chain.Blockchain
+	Mux      *http.ServeMux
+	sessions *accounts.SessionStore
+
+	sessionsMu sync.Mutex
 }
 
 func NewServer(bc *chain.Blockchain, staticDir string) *Server {
-	s := &Server{Chain: bc, Mux: http.NewServeMux()}
+	s := &Server{
+		Chain:    bc,
+		Mux:      http.NewServeMux(),
+		sessions: accounts.NewSessionStore(24 * time.Hour),
+	}
+	s.Mux.HandleFunc("POST /api/account/register", s.handleAccountRegister)
+	s.Mux.HandleFunc("POST /api/account/login", s.handleAccountLogin)
+	s.Mux.HandleFunc("GET /api/account/me", s.handleAccountMe)
+	s.Mux.HandleFunc("POST /api/account/logout", s.handleAccountLogout)
 	s.Mux.HandleFunc("GET /api/chaininfo", s.handleChainInfo)
 	s.Mux.HandleFunc("GET /api/blocks", s.handleBlocks)
 	s.Mux.HandleFunc("GET /api/balance/", s.handleBalance)
@@ -44,6 +63,126 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 
 func writeErr(w http.ResponseWriter, status int, err error) {
 	writeJSON(w, status, map[string]string{"error": err.Error()})
+}
+
+type credentials struct {
+	Username string `json:"username"`
+	Password string `json:"password"`
+}
+
+func (s *Server) registrar() (string, error) {
+	for _, v := range s.Chain.Validators {
+		if s.Chain.State.Stakes[v.ID] > 0 && v.HashRate > 0 {
+			return v.ID, nil
+		}
+	}
+	return "", ErrNoRegistrar
+}
+
+func (s *Server) handleAccountRegister(w http.ResponseWriter, r *http.Request) {
+	var req credentials
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	rec, err := accounts.NewRecord(req.Username, req.Password)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	if _, exists := s.Chain.State.Accounts[rec.Username]; exists {
+		writeErr(w, http.StatusConflict, chain.ErrDuplicateUser)
+		return
+	}
+	data, err := rec.CellData()
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	proposer, err := s.registrar()
+	if err != nil {
+		writeErr(w, http.StatusServiceUnavailable, err)
+		return
+	}
+	op := chain.Op{Kind: chain.OpRegister, Owner: rec.Username, Data: data}
+	block, err := s.Chain.ProduceBlock(proposer, []chain.Op{op})
+	if err != nil {
+		writeErr(w, http.StatusConflict, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{
+		"username": rec.Username,
+		"height":   block.Height,
+		"anchor":   "on-chain cell (BOC)",
+	})
+}
+
+func (s *Server) handleAccountLogin(w http.ResponseWriter, r *http.Request) {
+	var req credentials
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	rec, ok := s.Chain.State.Accounts[req.Username]
+	if !ok {
+		writeErr(w, http.StatusUnauthorized, chain.ErrUnknownUser)
+		return
+	}
+	if err := rec.Verify(req.Password); err != nil {
+		writeErr(w, http.StatusUnauthorized, errors.New("invalid credentials"))
+		return
+	}
+	s.sessionsMu.Lock()
+	session, err := s.sessions.Create(rec.Username)
+	s.sessionsMu.Unlock()
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"token":     session.Token,
+		"username":  session.Username,
+		"expiresAt": session.ExpiresAt.Unix(),
+		"storage":   "own blockchain (on-chain record) + node session",
+	})
+}
+
+func (s *Server) sessionUser(r *http.Request) (string, bool) {
+	token := r.Header.Get(sessionHeader)
+	if token == "" {
+		return "", false
+	}
+	s.sessionsMu.Lock()
+	defer s.sessionsMu.Unlock()
+	session, ok := s.sessions.Lookup(token)
+	if !ok {
+		return "", false
+	}
+	return session.Username, true
+}
+
+func (s *Server) handleAccountMe(w http.ResponseWriter, r *http.Request) {
+	username, ok := s.sessionUser(r)
+	if !ok {
+		writeErr(w, http.StatusUnauthorized, errors.New("api: missing or expired session token"))
+		return
+	}
+	registered := false
+	if _, exists := s.Chain.State.Accounts[username]; exists {
+		registered = true
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"username": username,
+		"onChain":  registered,
+	})
+}
+
+func (s *Server) handleAccountLogout(w http.ResponseWriter, r *http.Request) {
+	token := r.Header.Get(sessionHeader)
+	s.sessionsMu.Lock()
+	s.sessions.Revoke(token)
+	s.sessionsMu.Unlock()
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
 func (s *Server) handleChainInfo(w http.ResponseWriter, r *http.Request) {
