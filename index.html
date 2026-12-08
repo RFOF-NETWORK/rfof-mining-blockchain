@@ -4,7 +4,6 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>RFOF Mining-Blockchain — PoWS</title>
-  <meta http-equiv="refresh" content="6; url=web/wallet-ui/index.html">
   <style>
     :root {
       --bg: #0b0f14;
@@ -14,6 +13,7 @@
       --muted: #8b98a5;
       --accent: #4ade80;
       --accent-2: #38bdf8;
+      --danger: #f87171;
       font-family: "Segoe UI", system-ui, sans-serif;
     }
 
@@ -32,6 +32,7 @@
 
     .hero {
       max-width: 720px;
+      width: 100%;
       text-align: center;
       background: var(--card);
       border: 1px solid var(--border);
@@ -80,6 +81,7 @@
       padding: 14px;
       font-size: 13px;
       color: var(--muted);
+      text-align: left;
     }
 
     .feature b {
@@ -89,31 +91,68 @@
       margin-bottom: 6px;
     }
 
-    a.enter {
-      display: inline-block;
-      background: var(--accent);
-      color: #052e12;
-      text-decoration: none;
-      font-weight: 700;
-      font-size: 16px;
-      border-radius: 10px;
-      padding: 14px 30px;
+    .gate {
+      border-top: 1px solid var(--border);
+      padding-top: 28px;
     }
 
-    a.enter:hover { filter: brightness(1.1); }
-
-    .redirect {
-      margin-top: 18px;
+    .gate label {
+      display: block;
       font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .gate input {
+      width: 100%;
+      max-width: 320px;
+      background: #0b0f14;
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 11px 14px;
+      font-size: 15px;
+      font-family: ui-monospace, monospace;
+      text-align: center;
+    }
+
+    .gate input:focus { outline: 1px solid var(--accent-2); }
+
+    .gate button {
+      display: block;
+      margin: 16px auto 0;
+      background: var(--accent);
+      color: #052e12;
+      border: none;
+      border-radius: 10px;
+      padding: 14px 34px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .gate button:hover { filter: brightness(1.1); }
+
+    .gate button:disabled {
+      background: var(--border);
+      color: var(--muted);
+      cursor: not-allowed;
+    }
+
+    .hint {
+      margin-top: 14px;
+      font-size: 13px;
+      min-height: 18px;
       color: var(--muted);
     }
 
-    .redirect a {
-      color: var(--accent-2);
-      text-decoration: none;
-    }
+    .hint.err { color: var(--danger); }
 
-    .count { color: var(--accent); font-variant-numeric: tabular-nums; }
+    .note {
+      margin-top: 18px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
   </style>
 </head>
 <body>
@@ -142,24 +181,57 @@
       </div>
     </div>
 
-    <a class="enter" href="web/wallet-ui/index.html">Wallet-UI öffnen →</a>
-    <p class="redirect">
-      Weiterleitung in <span class="count" id="count">6</span>&nbsp;s ·
-      <a href="web/wallet-ui/index.html">direkt zur Wallet</a>
+    <div class="gate" id="gate">
+      <label for="account">Demo-Login: Account-Namen eingeben, um zur Wallet zu gelangen</label>
+      <input id="account" name="account" placeholder="z. B. alice" autocomplete="off">
+      <button id="enter" type="button" disabled>Zur Wallet-UI →</button>
+      <p class="hint" id="hint">Keine automatische Weiterleitung — die Weiterleitung passiert nur nach manuellem Login.</p>
+    </div>
+
+    <p class="note">
+      Die Wallet-UI liegt unter <code>web/wallet-ui/index.html</code> und verbindet
+      sich mit der Go-Node (<code>rfof-node run</code>).
     </p>
   </section>
 
   <script>
-    let seconds = 6;
-    const counter = document.getElementById("count");
-    const timer = setInterval(() => {
-      seconds -= 1;
-      counter.textContent = seconds;
-      if (seconds <= 0) {
-        clearInterval(timer);
-        window.location.href = "web/wallet-ui/index.html";
+    const input = document.getElementById("account");
+    const button = document.getElementById("enter");
+    const hint = document.getElementById("hint");
+
+    const WALLET_URL = "web/wallet-ui/index.html";
+    const accountPattern = /^[A-Za-z0-9_-]{2,32}$/;
+
+    function validAccount() {
+      return accountPattern.test(input.value.trim());
+    }
+
+    function login() {
+      const account = input.value.trim();
+      if (!validAccount()) {
+        hint.textContent = "Bitte zuerst einen gültigen Account-Namen eingeben (2–32 Zeichen: A–Z, 0–9, _ -).";
+        hint.className = "hint err";
+        input.focus();
+        return;
       }
-    }, 1000);
+      hint.textContent = "Angemeldet als „" + account + "“ — Weiterleitung …";
+      hint.className = "hint";
+      window.location.href = WALLET_URL + "?account=" + encodeURIComponent(account);
+    }
+
+    input.addEventListener("input", () => {
+      button.disabled = !validAccount();
+      if (validAccount()) {
+        hint.textContent = "Bereit — Klick auf „Zur Wallet-UI“ leitet manuell weiter.";
+        hint.className = "hint";
+      }
+    });
+
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") login();
+    });
+
+    button.addEventListener("click", login);
   </script>
 </body>
 </html>
