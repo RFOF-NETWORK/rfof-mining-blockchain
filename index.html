@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RFOF Mining-Blockchain — PoWS</title>
+  <meta http-equiv="refresh" content="6; url=web/wallet-ui/index.html">
+  <style>
+    :root {
+      --bg: #0b0f14;
+      --card: #131a22;
+      --border: #1f2a36;
+      --text: #e6edf3;
+      --muted: #8b98a5;
+      --accent: #4ade80;
+      --accent-2: #38bdf8;
+      font-family: "Segoe UI", system-ui, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(1200px 600px at 50% -10%, #14202e 0%, var(--bg) 60%);
+      color: var(--text);
+      padding: 24px;
+    }
+
+    .hero {
+      max-width: 720px;
+      text-align: center;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 48px 40px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 12px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--accent);
+      border: 1px solid var(--accent);
+      border-radius: 999px;
+      padding: 5px 14px;
+      margin-bottom: 22px;
+    }
+
+    h1 {
+      margin: 0 0 10px;
+      font-size: 40px;
+      letter-spacing: 1px;
+    }
+
+    h1 span { color: var(--accent); }
+
+    .tagline {
+      color: var(--muted);
+      font-size: 17px;
+      line-height: 1.6;
+      margin: 0 0 30px;
+    }
+
+    .features {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px;
+      margin-bottom: 34px;
+    }
+
+    .feature {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .feature b {
+      display: block;
+      color: var(--accent-2);
+      font-size: 14px;
+      margin-bottom: 6px;
+    }
+
+    a.enter {
+      display: inline-block;
+      background: var(--accent);
+      color: #052e12;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 16px;
+      border-radius: 10px;
+      padding: 14px 30px;
+    }
+
+    a.enter:hover { filter: brightness(1.1); }
+
+    .redirect {
+      margin-top: 18px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .redirect a {
+      color: var(--accent-2);
+      text-decoration: none;
+    }
+
+    .count { color: var(--accent); font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+  <section class="hero">
+    <div class="badge">Layer 1 · PoWS · Cell-Storage</div>
+    <h1>RFOF <span>Mining-Blockchain</span></h1>
+    <p class="tagline">
+      Token-Erzeugung und Cloud-Speicher entstehen <strong>gleichzeitig</strong>:
+      PoW und PoS verschmelzen zu einem einzigen Konsens —
+      <strong>PoWS (Proof of Work &amp; Stake)</strong> — und jeder Block schürft
+      nicht nur RFOF, sondern schafft in derselben Transaktion neue Speicherzellen.
+    </p>
+
+    <div class="features">
+      <div class="feature">
+        <b>PoWS-Konsens</b>
+        Nur wer Hasharbeit <em>und</em> Stake mit Speicherzusage bringt, gewinnt Slots.
+      </div>
+      <div class="feature">
+        <b>Cell-Speicher</b>
+        Inhaltadressierbare Cells (BOC, TON-inspiriert) mit automatischer Deduplizierung.
+      </div>
+      <div class="feature">
+        <b>RFOF-Token</b>
+        50 RFOF pro Block, Halbierung alle 4 Jahre, 50 % der Miete wird verbrannt.
+      </div>
+    </div>
+
+    <a class="enter" href="web/wallet-ui/index.html">Wallet-UI öffnen →</a>
+    <p class="redirect">
+      Weiterleitung in <span class="count" id="count">6</span>&nbsp;s ·
+      <a href="web/wallet-ui/index.html">direkt zur Wallet</a>
+    </p>
+  </section>
+
+  <script>
+    let seconds = 6;
+    const counter = document.getElementById("count");
+    const timer = setInterval(() => {
+      seconds -= 1;
+      counter.textContent = seconds;
+      if (seconds <= 0) {
+        clearInterval(timer);
+        window.location.href = "web/wallet-ui/index.html";
+      }
+    }, 1000);
+  </script>
+</body>
+</html>
