@@ -14,6 +14,7 @@
       --accent: #4ade80;
       --accent-2: #38bdf8;
       --danger: #f87171;
+      --ton: #0098ea;
       font-family: "Segoe UI", system-ui, sans-serif;
     }
 
@@ -23,11 +24,11 @@
       margin: 0;
       min-height: 100vh;
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       justify-content: center;
       background: radial-gradient(1200px 600px at 50% -10%, #14202e 0%, var(--bg) 60%);
       color: var(--text);
-      padding: 24px;
+      padding: 32px 24px;
     }
 
     .hero {
@@ -37,7 +38,7 @@
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 18px;
-      padding: 48px 40px;
+      padding: 44px 40px;
       box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
     }
 
@@ -50,12 +51,12 @@
       border: 1px solid var(--accent);
       border-radius: 999px;
       padding: 5px 14px;
-      margin-bottom: 22px;
+      margin-bottom: 20px;
     }
 
     h1 {
       margin: 0 0 10px;
-      font-size: 40px;
+      font-size: 36px;
       letter-spacing: 1px;
     }
 
@@ -63,16 +64,16 @@
 
     .tagline {
       color: var(--muted);
-      font-size: 17px;
+      font-size: 16px;
       line-height: 1.6;
-      margin: 0 0 30px;
+      margin: 0 0 28px;
     }
 
     .features {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
       gap: 14px;
-      margin-bottom: 34px;
+      margin-bottom: 30px;
     }
 
     .feature {
@@ -91,21 +92,61 @@
       margin-bottom: 6px;
     }
 
-    .gate {
+    .hidden { display: none !important; }
+
+    .panel {
       border-top: 1px solid var(--border);
-      padding-top: 28px;
+      padding-top: 26px;
     }
 
-    .gate label {
-      display: block;
+    .panel h2 {
+      font-size: 15px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--accent-2);
+      margin: 0 0 16px;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      margin-bottom: 16px;
+    }
+
+    .tab {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 8px;
+      padding: 8px 18px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    .tab.active {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .form {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-width: 340px;
+      margin: 0 auto;
+    }
+
+    .form label {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
       font-size: 13px;
       color: var(--muted);
-      margin-bottom: 8px;
+      text-align: left;
     }
 
-    .gate input {
-      width: 100%;
-      max-width: 320px;
+    .form input {
       background: #0b0f14;
       border: 1px solid var(--border);
       color: var(--text);
@@ -113,45 +154,122 @@
       padding: 11px 14px;
       font-size: 15px;
       font-family: ui-monospace, monospace;
-      text-align: center;
     }
 
-    .gate input:focus { outline: 1px solid var(--accent-2); }
+    .form input:focus { outline: 1px solid var(--accent-2); }
 
-    .gate button {
-      display: block;
-      margin: 16px auto 0;
+    .form button {
       background: var(--accent);
       color: #052e12;
       border: none;
       border-radius: 10px;
-      padding: 14px 34px;
-      font-size: 16px;
+      padding: 13px;
+      font-size: 15px;
       font-weight: 700;
       cursor: pointer;
     }
 
-    .gate button:hover { filter: brightness(1.1); }
-
-    .gate button:disabled {
-      background: var(--border);
-      color: var(--muted);
-      cursor: not-allowed;
-    }
+    .form button:hover { filter: brightness(1.1); }
 
     .hint {
-      margin-top: 14px;
+      margin-top: 12px;
       font-size: 13px;
       min-height: 18px;
       color: var(--muted);
     }
 
     .hint.err { color: var(--danger); }
+    .hint.ok { color: var(--accent); }
+
+    .session-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 16px;
+      font-size: 14px;
+    }
+
+    .session-bar b { color: var(--accent); }
+
+    .logout {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .logout:hover { color: var(--danger); border-color: var(--danger); }
+
+    .connect-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .connect-btn {
+      border: 1px solid var(--border);
+      background: #0b0f14;
+      color: var(--text);
+      border-radius: 10px;
+      padding: 14px;
+      font-size: 14px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .connect-btn:hover { border-color: var(--accent-2); }
+
+    .connect-btn.ton { border-color: rgba(0, 152, 234, 0.6); }
+    .connect-btn.ton b { color: var(--ton); }
+
+    .connect-btn.web3 b { color: #f6851b; }
+
+    .wallet-status {
+      font-family: ui-monospace, monospace;
+      font-size: 13px;
+      color: var(--muted);
+      min-height: 18px;
+      margin-bottom: 16px;
+      word-break: break-all;
+    }
+
+    .enter-btn {
+      display: inline-block;
+      background: var(--accent);
+      color: #052e12;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 16px;
+      border: none;
+      border-radius: 10px;
+      padding: 14px 30px;
+      cursor: pointer;
+    }
+
+    .enter-btn:hover { filter: brightness(1.1); }
 
     .note {
-      margin-top: 18px;
+      margin-top: 20px;
       font-size: 12.5px;
       color: var(--muted);
+    }
+
+    .note code {
+      background: #0b0f14;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 2px 6px;
     }
   </style>
 </head>
@@ -181,57 +299,286 @@
       </div>
     </div>
 
-    <div class="gate" id="gate">
-      <label for="account">Demo-Login: Account-Namen eingeben, um zur Wallet zu gelangen</label>
-      <input id="account" name="account" placeholder="z. B. alice" autocomplete="off">
-      <button id="enter" type="button" disabled>Zur Wallet-UI →</button>
-      <p class="hint" id="hint">Keine automatische Weiterleitung — die Weiterleitung passiert nur nach manuellem Login.</p>
-    </div>
+    <section id="auth-panel" class="panel">
+      <h2>App-Login</h2>
+      <div class="tabs">
+        <button class="tab active" id="tab-login" type="button">Anmelden</button>
+        <button class="tab" id="tab-register" type="button">Account festlegen</button>
+      </div>
+      <form class="form" id="auth-form">
+        <label>Benutzername
+          <input id="username" name="username" autocomplete="username" placeholder="z. B. alice" required>
+        </label>
+        <label>Passwort
+          <input id="password" name="password" type="password" autocomplete="current-password"
+                 placeholder="mindestens 8 Zeichen" required minlength="8">
+        </label>
+        <button type="submit" id="auth-submit">Anmelden</button>
+      </form>
+      <p class="hint" id="auth-hint">
+        Ohne Login gibt es keine Weiterleitung. Nach dem Login werden
+        TON&nbsp;Connect und Web3-Connect freigeschaltet.
+      </p>
+    </section>
+
+    <section id="app-panel" class="panel hidden">
+      <h2>Angemeldet — Wallet verbinden</h2>
+      <div class="session-bar">
+        <span>Benutzer: <b id="session-user"></b></span>
+        <button class="logout" id="logout" type="button">Abmelden</button>
+      </div>
+
+      <div class="connect-grid">
+        <button class="connect-btn ton" id="ton-connect" type="button">
+          <b>TON</b>&nbsp;Connect verbinden
+        </button>
+        <button class="connect-btn web3" id="web3-connect" type="button">
+          <b>Web3</b>&nbsp;/ MetaMask verbinden
+        </button>
+      </div>
+      <p class="wallet-status" id="wallet-status"></p>
+
+      <a class="enter-btn" id="enter-wallet" href="web/wallet-ui/index.html">Weiter zur Wallet-UI →</a>
+    </section>
 
     <p class="note">
-      Die Wallet-UI liegt unter <code>web/wallet-ui/index.html</code> und verbindet
-      sich mit der Go-Node (<code>rfof-node run</code>).
+      Demo-Auth läuft clientseitig (<code>localStorage</code>, Passwort nur als
+      Salt+SHA-256-Hash gespeichert) — kein echter Server, kein On-Chain-Account.
+      Wallet-UI: <code>web/wallet-ui/index.html</code>.
     </p>
   </section>
 
   <script>
-    const input = document.getElementById("account");
-    const button = document.getElementById("enter");
-    const hint = document.getElementById("hint");
-
+    const AUTH_STORE = "rfof.demo.accounts";
+    const SESSION_KEY = "rfof.demo.session";
     const WALLET_URL = "web/wallet-ui/index.html";
-    const accountPattern = /^[A-Za-z0-9_-]{2,32}$/;
 
-    function validAccount() {
-      return accountPattern.test(input.value.trim());
+    const authPanel = document.getElementById("auth-panel");
+    const appPanel = document.getElementById("app-panel");
+    const tabLogin = document.getElementById("tab-login");
+    const tabRegister = document.getElementById("tab-register");
+    const form = document.getElementById("auth-form");
+    const usernameInput = document.getElementById("username");
+    const passwordInput = document.getElementById("password");
+    const submitBtn = document.getElementById("auth-submit");
+    const authHint = document.getElementById("auth-hint");
+    const sessionUser = document.getElementById("session-user");
+    const logoutBtn = document.getElementById("logout");
+    const tonBtn = document.getElementById("ton-connect");
+    const web3Btn = document.getElementById("web3-connect");
+    const walletStatus = document.getElementById("wallet-status");
+
+    let mode = "login";
+    let tonConnectUI = null;
+    let tonAddress = null;
+    let web3Address = null;
+
+    function loadAccounts() {
+      try {
+        return JSON.parse(localStorage.getItem(AUTH_STORE)) || {};
+      } catch (err) {
+        return {};
+      }
     }
 
-    function login() {
-      const account = input.value.trim();
-      if (!validAccount()) {
-        hint.textContent = "Bitte zuerst einen gültigen Account-Namen eingeben (2–32 Zeichen: A–Z, 0–9, _ -).";
-        hint.className = "hint err";
-        input.focus();
+    function saveAccounts(accounts) {
+      localStorage.setItem(AUTH_STORE, JSON.stringify(accounts));
+    }
+
+    function toHex(buffer) {
+      return Array.from(new Uint8Array(buffer))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+    }
+
+    async function hashPassword(password, saltHex) {
+      const data = new TextEncoder().encode(saltHex + ":" + password);
+      const digest = await crypto.subtle.digest("SHA-256", data);
+      return toHex(digest);
+    }
+
+    function randomSalt() {
+      const bytes = crypto.getRandomValues(new Uint8Array(16));
+      return toHex(bytes.buffer);
+    }
+
+    function setHint(text, kind) {
+      authHint.textContent = text;
+      authHint.className = "hint" + (kind ? " " + kind : "");
+    }
+
+    function showApp(username) {
+      sessionUser.textContent = username;
+      authPanel.classList.add("hidden");
+      appPanel.classList.remove("hidden");
+      updateWalletStatus();
+    }
+
+    function showAuth() {
+      appPanel.classList.add("hidden");
+      authPanel.classList.remove("hidden");
+      passwordInput.value = "";
+      setHint("Ohne Login gibt es keine Weiterleitung. Nach dem Login werden TON Connect und Web3-Connect freigeschaltet.");
+    }
+
+    tabLogin.addEventListener("click", () => {
+      mode = "login";
+      tabLogin.classList.add("active");
+      tabRegister.classList.remove("active");
+      submitBtn.textContent = "Anmelden";
+      passwordInput.setAttribute("autocomplete", "current-password");
+      setHint("Bestehenden Account anmelden.");
+    });
+
+    tabRegister.addEventListener("click", () => {
+      mode = "register";
+      tabRegister.classList.add("active");
+      tabLogin.classList.remove("active");
+      submitBtn.textContent = "Account festlegen";
+      passwordInput.setAttribute("autocomplete", "new-password");
+      setHint("Neuen App-Account anlegen: Benutzername + Passwort (min. 8 Zeichen).");
+    });
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const username = usernameInput.value.trim();
+      const password = passwordInput.value;
+      const accounts = loadAccounts();
+
+      if (!/^[A-Za-z0-9_-]{2,32}$/.test(username)) {
+        setHint("Benutzername: 2-32 Zeichen (A-Z, 0-9, _ -).", "err");
         return;
       }
-      hint.textContent = "Angemeldet als „" + account + "“ — Weiterleitung …";
-      hint.className = "hint";
-      window.location.href = WALLET_URL + "?account=" + encodeURIComponent(account);
+      if (password.length < 8) {
+        setHint("Passwort: mindestens 8 Zeichen.", "err");
+        return;
+      }
+
+      if (mode === "register") {
+        if (accounts[username]) {
+          setHint("Dieser Benutzername ist bereits festgelegt - bitte anmelden.", "err");
+          return;
+        }
+        const salt = randomSalt();
+        accounts[username] = { salt, hash: await hashPassword(password, salt) };
+        saveAccounts(accounts);
+        setHint("Account '" + username + "' festgelegt und angemeldet.", "ok");
+        sessionStorage.setItem(SESSION_KEY, username);
+        showApp(username);
+        return;
+      }
+
+      const record = accounts[username];
+      if (!record) {
+        setHint("Unbekannter Benutzername - lege zuerst einen Account fest.", "err");
+        return;
+      }
+      const hash = await hashPassword(password, record.salt);
+      if (hash !== record.hash) {
+        setHint("Falsches Passwort.", "err");
+        return;
+      }
+      setHint("Willkommen zurueck, " + username + "!", "ok");
+      sessionStorage.setItem(SESSION_KEY, username);
+      showApp(username);
+    });
+
+    logoutBtn.addEventListener("click", () => {
+      sessionStorage.removeItem(SESSION_KEY);
+      tonAddress = null;
+      web3Address = null;
+      if (tonConnectUI) {
+        try { tonConnectUI.disconnect(); } catch (err) {}
+      }
+      walletStatus.textContent = "";
+      showAuth();
+    });
+
+    function setWallet(text, isError) {
+      walletStatus.textContent = text;
+      walletStatus.style.color = isError ? "var(--danger)" : "";
     }
 
-    input.addEventListener("input", () => {
-      button.disabled = !validAccount();
-      if (validAccount()) {
-        hint.textContent = "Bereit — Klick auf „Zur Wallet-UI“ leitet manuell weiter.";
-        hint.className = "hint";
+    async function updateWalletStatus() {
+      const parts = [];
+      if (tonAddress) parts.push("TON: " + tonAddress);
+      if (web3Address) parts.push("Web3: " + web3Address);
+      if (parts.length) {
+        setWallet("Verbunden - " + parts.join(" · "));
+      } else {
+        setWallet("Noch keine Wallet verbunden - Login genuegt, Connect ist optional.");
+      }
+    }
+
+    tonBtn.addEventListener("click", () => {
+      if (tonAddress) {
+        setWallet("TON bereits verbunden: " + tonAddress);
+        return;
+      }
+      if (!window.TonConnectUI) {
+        const script = document.createElement("script");
+        script.src = "https://cdn.jsdelivr.net/npm/@tonconnect/ui@2/dist/tonconnect-ui.min.js";
+        script.onload = () => initTonConnect();
+        script.onerror = () => setWallet("TON Connect SDK konnte nicht geladen werden (offline?).", true);
+        document.head.appendChild(script);
+        setWallet("Lade TON Connect UI ...");
+        return;
+      }
+      initTonConnect();
+    });
+
+    function initTonConnect() {
+      try {
+        tonConnectUI = new window.TonConnectUI.TonConnectUI({
+          manifestUrl: new URL("tonconnect-manifest.json", window.location.href).toString(),
+        });
+        setWallet("TON Connect bereit - Wallet im Modal auswaehlen ...");
+        tonConnectUI.openModal();
+        tonConnectUI.onStatusChange((wallet) => {
+          if (wallet) {
+            tonAddress = wallet.account.address;
+          } else {
+            tonAddress = null;
+          }
+          updateWalletStatus();
+        });
+      } catch (err) {
+        setWallet("TON Connect Fehler: " + err.message, true);
+      }
+    }
+
+    web3Btn.addEventListener("click", async () => {
+      if (web3Address) {
+        setWallet("Web3 bereits verbunden: " + web3Address);
+        return;
+      }
+      if (!window.ethereum) {
+        setWallet("Kein Web3-Provider gefunden (z. B. MetaMask installieren).", true);
+        return;
+      }
+      try {
+        setWallet("Web3-Verbindung wird angefragt ...");
+        const accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
+        web3Address = accounts[0] || null;
+        updateWalletStatus();
+      } catch (err) {
+        setWallet("Web3-Verbindung abgelehnt: " + (err.message || err.code), true);
       }
     });
 
-    input.addEventListener("keydown", (event) => {
-      if (event.key === "Enter") login();
+    document.getElementById("enter-wallet").addEventListener("click", (event) => {
+      const username = sessionStorage.getItem(SESSION_KEY) || "";
+      const params = new URLSearchParams();
+      params.set("account", username);
+      if (tonAddress) params.set("ton", tonAddress);
+      if (web3Address) params.set("evm", web3Address);
+      event.currentTarget.href = WALLET_URL + "?" + params.toString();
     });
 
-    button.addEventListener("click", login);
+    const existingSession = sessionStorage.getItem(SESSION_KEY);
+    if (existingSession && loadAccounts()[existingSession]) {
+      showApp(existingSession);
+    }
   </script>
 </body>
 </html>
