@@ -87,7 +87,13 @@ Owner-Felder) erscheinen:
 Im Login-Panel gibt es zusätzlich OAuth-Buttons. Sie öffnen den
 Konto-Auswahl-Popup des jeweiligen Anbieters und geben den Autorisierungs-Code
 per `postMessage` an die Seite zurück (`web/oauth/callback.html` ist die
-Redirect-URI). Konfiguration in `index.html` unter `OAUTH_CONFIG`:
+Redirect-URI). Bei Hosting auf GitHub Pages lautet sie konkret:
+
+```
+https://rfof-network.github.io/rfof-mining-blockchain/web/oauth/callback.html
+```
+
+Konfiguration in `index.html` unter `OAUTH_CONFIG`:
 
 - `google.clientId` — Google Cloud Console → OAuth-Client (Web),
   Redirect-URI: `https://<host>/web/oauth/callback.html`
