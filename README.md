@@ -48,8 +48,25 @@ go run ./cmd/rfof-node run --addr :8080 --static ../web/static
 ```
 
 Danach: Wallet-UI unter `http://localhost:8080`, API unter `/api/chaininfo`,
-`/api/blocks`, `/api/balance/{id}`, `/api/storage/*`, `/api/mine`, `/api/stake`
-(siehe `docs/rfof-node.1`).
+`/api/blocks`, `/api/balance/{id}`, `/api/storage/*`, `/api/mine`, `/api/stake`,
+`/api/account/*` (siehe `docs/rfof-node.1`).
+
+### App-Login auf der eigenen Cloud (on-chain)
+
+Der Root-`index.html` registriert und meldet Benutzer über die eigene Node an:
+
+- `POST /api/account/register` — Account wird als **Cell on-chain** verankert
+  (`OpRegister`), Passwort nur als **PBKDF2-SHA256**-Hash (210.000 Iterationen,
+  16-Byte-Zufalls-Salt) gespeichert — niemals im Klartext.
+- `POST /api/account/login` — Prüfung gegen den On-Chain-Record, Rückgabe eines
+  Session-Tokens (Node-seitig, 24 h gültig, Header `X-RFOF-Session`).
+- `GET /api/account/me`, `POST /api/account/logout`.
+
+Ist die Node nicht erreichbar, fällt die Seite in einen **Offchain-Modus**
+(`localStorage`) zurück und zeigt das per Badge an. Netzstruktur: je Kette
+(RFOF, TON, ETH, SOL) existiert ein Test- und ein Main-Netz — Accounts sind
+pro Netz on-chain, der lokale Fallback ist rein offchain. Für produktiven Betrieb:
+`rfof-node run --tls-cert cert.pem --tls-key key.pem` (HTTPS).
 
 ## Simulation (Python)
 
