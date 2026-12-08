@@ -1,0 +1,11 @@
+[package]
+name = "rfof-core"
+version = "0.1.0"
+edition = "2021"
+description = "Core primitives of the RFOF PoWS mining blockchain: cells, BOC codec, PoWS scoring, token emission"
+
+[dependencies]
+sha3 = "0.10"
+
+[dev-dependencies]
+hex = "0.4"
