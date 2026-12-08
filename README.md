@@ -62,8 +62,10 @@ Der Root-`index.html` registriert und meldet Benutzer über die eigene Node an:
   Session-Tokens (Node-seitig, 24 h gültig, Header `X-RFOF-Session`).
 - `GET /api/account/me`, `POST /api/account/logout`.
 
-Ist die Node nicht erreichbar, fällt die Seite auf einen Offline-Demo-Modus
-(`localStorage`) zurück und zeigt das per Badge an. Für produktiven Betrieb:
+Ist die Node nicht erreichbar, fällt die Seite in einen **Offchain-Modus**
+(`localStorage`) zurück und zeigt das per Badge an. Netzstruktur: je Kette
+(RFOF, TON, ETH, SOL) existiert ein Test- und ein Main-Netz — Accounts sind
+pro Netz on-chain, der lokale Fallback ist rein offchain. Für produktiven Betrieb:
 `rfof-node run --tls-cert cert.pem --tls-key key.pem` (HTTPS).
 
 ## Simulation (Python)

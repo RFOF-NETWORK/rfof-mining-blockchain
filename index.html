@@ -360,16 +360,18 @@
     </section>
 
     <p class="note">
-      Demo-Auth läuft clientseitig (<code>localStorage</code>, Passwort nur als
-      Salt+SHA-256-Hash gespeichert) — kein echter Server, kein On-Chain-Account.
+      Offchain-Auth (Fallback, wenn die Node nicht erreichbar ist) läuft
+      clientseitig (<code>localStorage</code>, Passwort nur als Salt+SHA-256-Hash
+      gespeichert). Im Regelbetrieb liegen Accounts on-chain in der eigenen
+      Cloud — je Kette (RFOF, TON, ETH, SOL) ein Test- und ein Main-Netz.
       Wallet-UI: <code>web/wallet-ui/index.html</code>.
     </p>
   </section>
 
   <script>
-    const AUTH_STORE = "rfof.demo.accounts";
-    const SESSION_KEY = "rfof.demo.session";
-    const SESSION_TOKEN = "rfof.demo.token";
+    const AUTH_STORE = "rfof.offchain.accounts";
+    const SESSION_KEY = "rfof.offchain.session";
+    const SESSION_TOKEN = "rfof.offchain.token";
     const WALLET_URL = "web/wallet-ui/index.html";
 
     const authPanel = document.getElementById("auth-panel");
@@ -496,7 +498,7 @@
         badge.textContent = "On-Chain · eigene Cloud";
         badge.className = "mode-badge";
       } else {
-        badge.textContent = "Offline-Demo · nur lokal";
+        badge.textContent = "Offchain · nur lokal";
         badge.className = "mode-badge offline";
       }
     }
@@ -542,7 +544,7 @@
         const salt = randomSalt();
         accounts[username] = { salt, hash: await hashPassword(password, salt) };
         saveAccounts(accounts);
-        setHint("Node nicht erreichbar - Account nur lokal als Offline-Demo gespeichert.", "ok");
+        setHint("Node nicht erreichbar - Account offchain (nur lokal) gespeichert.", "ok");
         sessionStorage.setItem(SESSION_KEY, username);
         setMode(false);
         showApp(username);
@@ -559,7 +561,7 @@
         setHint("Falsches Passwort.", "err");
         return;
       }
-      setHint("Offline-Demo-Login (Node nicht erreichbar).", "ok");
+      setHint("Offchain-Login (Node nicht erreichbar).", "ok");
       sessionStorage.setItem(SESSION_KEY, username);
       setMode(false);
       showApp(username);
