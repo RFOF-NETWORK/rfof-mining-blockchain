@@ -1,7 +1,17 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { chainInfo, blocks, cells, storeCell, rentCell, proveCell } from "./api.js";
 
 export default function App() {
+  const identity = useMemo(() => {
+    const params = new URLSearchParams(window.location.search);
+    return {
+      account: params.get("account") || "",
+      rfof: params.get("rfof") || "",
+      ton: params.get("ton") || "",
+      evm: params.get("evm") || "",
+      sol: params.get("sol") || "",
+    };
+  }, []);
   const [info, setInfo] = useState(null);
   const [chainBlocks, setChainBlocks] = useState([]);
   const [storedCells, setStoredCells] = useState([]);
@@ -68,6 +78,23 @@ export default function App() {
         </div>
       </header>
       <main>
+        <section className="card">
+          <h2>Wallet-Adressen</h2>
+          <div className="block">
+            Account: <b>{identity.account || "-"}</b>
+          </div>
+          {[
+            ["RFOF", identity.rfof],
+            ["TON", identity.ton],
+            ["EVM (ETH)", identity.evm],
+            ["SOL", identity.sol],
+          ].map(([name, value]) => (
+            <div className="block" key={name}>
+              {name}: <b>{value || "nicht verbunden"}</b>
+            </div>
+          ))}
+        </section>
+
         <section className="card">
           <h2>Chain</h2>
           {chainBlocks.map((b) => (

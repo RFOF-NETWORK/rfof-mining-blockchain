@@ -251,6 +251,8 @@
 
     .connect-btn.web3 b { color: #f6851b; }
 
+    .connect-btn.solana b { color: #9945ff; }
+
     .wallet-status {
       font-family: ui-monospace, monospace;
       font-size: 13px;
@@ -287,6 +289,100 @@
       border-radius: 6px;
       padding: 2px 6px;
     }
+
+    .oauth-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 10px;
+      max-width: 460px;
+      margin: 0 auto 12px;
+    }
+
+    .oauth-btn {
+      border: 1px solid var(--border);
+      background: #0b0f14;
+      color: var(--text);
+      border-radius: 10px;
+      padding: 11px 10px;
+      font-size: 13.5px;
+      cursor: pointer;
+    }
+
+    .oauth-btn:hover { border-color: var(--accent-2); }
+
+    .oauth-btn.google b { color: #ea4335; }
+    .oauth-btn.github b { color: #c9d1d9; }
+    .oauth-btn.telegram b { color: #29a9eb; }
+    .oauth-btn.microsoft b { color: #7fba00; }
+
+    .oauth-note {
+      font-size: 11.5px;
+      color: var(--muted);
+      text-align: center;
+      margin: 0 0 18px;
+    }
+
+    .chain-rows {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .chain-row {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 13px;
+    }
+
+    .chain-row b {
+      min-width: 84px;
+      color: var(--accent-2);
+      font-size: 13.5px;
+    }
+
+    .chain-row code {
+      font-family: ui-monospace, monospace;
+      word-break: break-all;
+      color: var(--text);
+    }
+
+    .chain-row code.unset { color: var(--muted); }
+
+    .phrase-box {
+      background: #0b0f14;
+      border: 1px solid var(--accent);
+      border-radius: 10px;
+      padding: 14px;
+      font-family: ui-monospace, monospace;
+      font-size: 13.5px;
+      line-height: 1.7;
+      white-space: pre-wrap;
+      word-break: break-word;
+      margin: 0 0 12px;
+    }
+
+    .phrase-hint {
+      font-size: 12.5px;
+      min-height: 17px;
+      margin: 0 0 10px;
+      color: var(--muted);
+    }
+
+    .phrase-hint.err { color: var(--danger); }
+
+    .settings-line {
+      font-size: 13.5px;
+      color: var(--muted);
+      margin: 0 0 14px;
+    }
+
+    .settings-line.ok { color: var(--accent); }
+    .settings-line.err { color: var(--danger); }
   </style>
 </head>
 <body>
@@ -317,6 +413,17 @@
 
     <section id="auth-panel" class="panel">
       <h2>App-Login</h2>
+      <div class="oauth-grid">
+        <button class="oauth-btn google" type="button" data-oauth="google"><b>Google</b>&nbsp;Login</button>
+        <button class="oauth-btn github" type="button" data-oauth="github"><b>GitHub</b>&nbsp;Login</button>
+        <button class="oauth-btn telegram" type="button" data-oauth="telegram"><b>Telegram</b>&nbsp;Login</button>
+        <button class="oauth-btn microsoft" type="button" data-oauth="microsoft"><b>Microsoft</b>&nbsp;Login</button>
+      </div>
+      <p class="oauth-note">
+        Social-Login öffnet den Konto-Auswahl-Popup des jeweiligen Anbieters
+        (Google/GitHub/Telegram/Microsoft). Die Client-IDs werden in
+        <code>index.html</code> unter <code>OAUTH_CONFIG</code> hinterlegt.
+      </p>
       <div class="tabs">
         <button class="tab active" id="tab-login" type="button">Anmelden</button>
         <button class="tab" id="tab-register" type="button">Account festlegen</button>
@@ -353,8 +460,39 @@
         <button class="connect-btn web3" id="web3-connect" type="button">
           <b>Web3</b>&nbsp;/ MetaMask verbinden
         </button>
+        <button class="connect-btn solana" id="sol-connect" type="button">
+          <b>Solana</b>&nbsp;/ Phantom verbinden
+        </button>
       </div>
       <p class="wallet-status" id="wallet-status"></p>
+
+      <section id="settings-panel" class="panel">
+        <h2>Einstellungen · RFOF-Wallet</h2>
+        <p class="settings-line" id="wallet-identity-status"></p>
+        <div id="wallet-empty">
+          <form class="form" id="wallet-create-form">
+            <label>Wallet-Passwort (verschlüsselt die Phrase)
+              <input id="wallet-password" type="password" autocomplete="new-password"
+                     placeholder="mindestens 8 Zeichen" required minlength="8">
+            </label>
+            <label>Wallet-Passwort wiederholen
+              <input id="wallet-password2" type="password" autocomplete="new-password" required minlength="8">
+            </label>
+            <button type="submit">RFOF-Wallet erzeugen (24-Wörter-Phrase)</button>
+          </form>
+        </div>
+        <div id="wallet-ready" class="hidden">
+          <div class="chain-rows" id="chain-rows"></div>
+          <form class="form" id="phrase-reveal-form">
+            <label>Wallet-Passwort zum Einsehen der Phrase
+              <input id="reveal-password" type="password" autocomplete="current-password" required>
+            </label>
+            <button type="submit">RFOF-Phrase einsehen</button>
+          </form>
+          <p class="phrase-hint" id="phrase-hint"></p>
+          <pre id="phrase-box" class="phrase-box hidden"></pre>
+        </div>
+      </section>
 
       <a class="enter-btn" id="enter-wallet" href="web/wallet-ui/index.html">Weiter zur Wallet-UI →</a>
     </section>
@@ -372,7 +510,36 @@
     const AUTH_STORE = "rfof.offchain.accounts";
     const SESSION_KEY = "rfof.offchain.session";
     const SESSION_TOKEN = "rfof.offchain.token";
+    const WALLET_STORE = "rfof.wallet.v1";
+    const PHRASE_TTL_MS = 60000;
     const WALLET_URL = "web/wallet-ui/index.html";
+
+    const OAUTH_CONFIG = {
+      google: {
+        name: "Google",
+        clientId: "",
+        authUrl: "https://accounts.google.com/o/oauth2/v2/auth",
+        scope: "openid email profile",
+      },
+      github: {
+        name: "GitHub",
+        clientId: "",
+        authUrl: "https://github.com/login/oauth/authorize",
+        scope: "read:user user:email",
+      },
+      telegram: {
+        name: "Telegram",
+        botId: "",
+        authUrl: "https://oauth.telegram.org/auth",
+      },
+      microsoft: {
+        name: "Microsoft",
+        clientId: "",
+        authUrl: "https://login.microsoftonline.com/common/oauth2/v2.0/authorize",
+        scope: "openid email profile",
+      },
+    };
+    const OAUTH_REDIRECT = new URL("web/oauth/callback.html", window.location.href).toString();
 
     const authPanel = document.getElementById("auth-panel");
     const appPanel = document.getElementById("app-panel");
@@ -393,6 +560,23 @@
     let tonConnectUI = null;
     let tonAddress = null;
     let web3Address = null;
+    let solAddress = null;
+    let rfofAddress = null;
+    let phraseTimer = null;
+    let wordlistPromise = null;
+
+    const walletCreateForm = document.getElementById("wallet-create-form");
+    const walletPassword = document.getElementById("wallet-password");
+    const walletPassword2 = document.getElementById("wallet-password2");
+    const phraseRevealForm = document.getElementById("phrase-reveal-form");
+    const revealPassword = document.getElementById("reveal-password");
+    const identityStatus = document.getElementById("wallet-identity-status");
+    const walletEmpty = document.getElementById("wallet-empty");
+    const walletReady = document.getElementById("wallet-ready");
+    const chainRows = document.getElementById("chain-rows");
+    const phraseBox = document.getElementById("phrase-box");
+    const phraseHint = document.getElementById("phrase-hint");
+    const solBtn = document.getElementById("sol-connect");
 
     function loadAccounts() {
       try {
@@ -432,6 +616,7 @@
       sessionUser.textContent = username;
       authPanel.classList.add("hidden");
       appPanel.classList.remove("hidden");
+      restoreWallet(username);
       updateWalletStatus();
     }
 
@@ -439,6 +624,8 @@
       appPanel.classList.add("hidden");
       authPanel.classList.remove("hidden");
       passwordInput.value = "";
+      rfofAddress = null;
+      hidePhrase();
       setHint("Ohne Login gibt es keine Weiterleitung. Nach dem Login werden TON Connect und Web3-Connect freigeschaltet.");
     }
 
@@ -581,6 +768,9 @@
       sessionStorage.removeItem(SESSION_KEY);
       tonAddress = null;
       web3Address = null;
+      solAddress = null;
+      rfofAddress = null;
+      hidePhrase();
       if (tonConnectUI) {
         try { tonConnectUI.disconnect(); } catch (err) {}
       }
@@ -595,14 +785,37 @@
 
     async function updateWalletStatus() {
       const parts = [];
+      if (rfofAddress) parts.push("RFOF: " + rfofAddress);
       if (tonAddress) parts.push("TON: " + tonAddress);
       if (web3Address) parts.push("Web3: " + web3Address);
+      if (solAddress) parts.push("SOL: " + solAddress);
       if (parts.length) {
         setWallet("Verbunden - " + parts.join(" · "));
       } else {
         setWallet("Noch keine Wallet verbunden - Login genuegt, Connect ist optional.");
       }
+      renderChainRows();
     }
+
+    solBtn.addEventListener("click", async () => {
+      if (solAddress) {
+        setWallet("Solana bereits verbunden: " + solAddress);
+        return;
+      }
+      const provider = (window.phantom && window.phantom.solana) || window.solana;
+      if (!provider) {
+        setWallet("Kein Solana-Provider gefunden (z. B. Phantom installieren).", true);
+        return;
+      }
+      try {
+        setWallet("Solana-Verbindung wird angefragt ...");
+        const res = await provider.connect();
+        solAddress = (res.publicKey || provider.publicKey).toString();
+        updateWalletStatus();
+      } catch (err) {
+        setWallet("Solana-Verbindung abgelehnt: " + (err.message || err.code), true);
+      }
+    });
 
     tonBtn.addEventListener("click", () => {
       if (tonAddress) {
@@ -666,9 +879,297 @@
       params.set("account", username);
       const token = sessionStorage.getItem(SESSION_TOKEN);
       if (token) params.set("session", token);
+      if (rfofAddress) params.set("rfof", rfofAddress);
       if (tonAddress) params.set("ton", tonAddress);
       if (web3Address) params.set("evm", web3Address);
+      if (solAddress) params.set("sol", solAddress);
       event.currentTarget.href = WALLET_URL + "?" + params.toString();
+    });
+
+    function toB64(bytes) {
+      let binary = "";
+      bytes.forEach((b) => { binary += String.fromCharCode(b); });
+      return btoa(binary);
+    }
+
+    function fromB64(text) {
+      return Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+    }
+
+    function bytesToBits(bytes) {
+      return Array.from(bytes).map((b) => b.toString(2).padStart(8, "0")).join("");
+    }
+
+    function ensureWordlist() {
+      if (window.BIP39_ENGLISH_WORDS) return Promise.resolve();
+      if (!wordlistPromise) {
+        wordlistPromise = new Promise((resolve, reject) => {
+          const script = document.createElement("script");
+          script.src = "web/assets/bip39-english.js";
+          script.onload = resolve;
+          script.onerror = () => reject(new Error("BIP39-Wortliste konnte nicht geladen werden."));
+          document.head.appendChild(script);
+        });
+      }
+      return wordlistPromise;
+    }
+
+    async function generateMnemonic() {
+      await ensureWordlist();
+      const words = window.BIP39_ENGLISH_WORDS;
+      const entropy = crypto.getRandomValues(new Uint8Array(32));
+      const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", entropy));
+      const bits = bytesToBits(entropy) + bytesToBits(digest).slice(0, 8);
+      return bits.match(/.{11}/g).map((chunk) => words[parseInt(chunk, 2)]).join(" ");
+    }
+
+    async function mnemonicToSeed(mnemonic) {
+      const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(mnemonic), "PBKDF2", false, ["deriveBits"]);
+      return new Uint8Array(await crypto.subtle.deriveBits(
+        { name: "PBKDF2", hash: "SHA-512", salt: new TextEncoder().encode("mnemonic"), iterations: 2048 },
+        key,
+        512
+      ));
+    }
+
+    async function deriveSubkey(seed, label) {
+      const key = await crypto.subtle.importKey("raw", seed, "HKDF", false, ["deriveBits"]);
+      return new Uint8Array(await crypto.subtle.deriveBits(
+        { name: "HKDF", hash: "SHA-256", salt: new Uint8Array(0), info: new TextEncoder().encode(label) },
+        key,
+        256
+      ));
+    }
+
+    const B32 = "abcdefghijklmnopqrstuvwxyz234567";
+
+    function base32(bytes) {
+      let bits = bytesToBits(bytes);
+      while (bits.length % 5) bits += "0";
+      return bits.match(/.{5}/g).map((chunk) => B32[parseInt(chunk, 2)]).join("");
+    }
+
+    async function rfofAddressFrom(seed) {
+      const subkey = await deriveSubkey(seed, "RFOF/address/v1");
+      const payload = subkey.slice(0, 20);
+      const checksum = new Uint8Array(await crypto.subtle.digest("SHA-256", payload)).slice(0, 4);
+      return "rfof1" + base32(payload) + base32(checksum);
+    }
+
+    async function walletAesKey(password, salt) {
+      const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"]);
+      return crypto.subtle.deriveKey(
+        { name: "PBKDF2", hash: "SHA-256", salt, iterations: 210000 },
+        key,
+        { name: "AES-GCM", length: 256 },
+        false,
+        ["encrypt", "decrypt"]
+      );
+    }
+
+    async function encryptPhrase(password, mnemonic) {
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const key = await walletAesKey(password, salt);
+      const data = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(mnemonic));
+      return {
+        v: 1,
+        kdf: "PBKDF2-HMAC-SHA256-210000",
+        cipher: "AES-256-GCM",
+        salt: toB64(salt),
+        iv: toB64(iv),
+        data: toB64(new Uint8Array(data)),
+      };
+    }
+
+    async function decryptPhrase(password, record) {
+      const key = await walletAesKey(password, fromB64(record.salt));
+      const data = await crypto.subtle.decrypt({ name: "AES-GCM", iv: fromB64(record.iv) }, key, fromB64(record.data));
+      return new TextDecoder().decode(data);
+    }
+
+    function walletStoreKey() {
+      return WALLET_STORE + "." + (sessionStorage.getItem(SESSION_KEY) || "");
+    }
+
+    function loadWalletRecord() {
+      try {
+        return JSON.parse(localStorage.getItem(walletStoreKey())) || null;
+      } catch (err) {
+        return null;
+      }
+    }
+
+    function setIdentityStatus(text, kind) {
+      identityStatus.textContent = text;
+      identityStatus.className = "settings-line" + (kind ? " " + kind : "");
+    }
+
+    function restoreWallet(username) {
+      const record = loadWalletRecord();
+      if (record && record.address) {
+        rfofAddress = record.address;
+        walletEmpty.classList.add("hidden");
+        walletReady.classList.remove("hidden");
+        setIdentityStatus("RFOF-Wallet zu diesem Account gespeichert (Phrase AES-256-GCM verschluesselt).");
+      } else {
+        rfofAddress = null;
+        walletEmpty.classList.remove("hidden");
+        walletReady.classList.add("hidden");
+        setIdentityStatus("Noch keine RFOF-Wallet fuer diesen Account erzeugt.");
+      }
+      updateWalletStatus();
+    }
+
+    function renderChainRows() {
+      const rows = [
+        { name: "RFOF", value: rfofAddress },
+        { name: "TON", value: tonAddress },
+        { name: "EVM (ETH)", value: web3Address },
+        { name: "SOL", value: solAddress },
+      ];
+      chainRows.textContent = "";
+      rows.forEach((row) => {
+        const div = document.createElement("div");
+        div.className = "chain-row";
+        const label = document.createElement("b");
+        label.textContent = row.name;
+        const code = document.createElement("code");
+        if (row.value) {
+          code.textContent = row.value;
+        } else {
+          code.textContent = "nicht verbunden";
+          code.className = "unset";
+        }
+        div.appendChild(label);
+        div.appendChild(code);
+        chainRows.appendChild(div);
+      });
+    }
+
+    walletCreateForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const password = walletPassword.value;
+      if (password !== walletPassword2.value) {
+        setIdentityStatus("Wallet-Passwoerter stimmen nicht ueberein.", "err");
+        return;
+      }
+      if (password.length < 8) {
+        setIdentityStatus("Wallet-Passwort: mindestens 8 Zeichen.", "err");
+        return;
+      }
+      try {
+        walletCreateForm.querySelector("button").disabled = true;
+        setIdentityStatus("Erzeuge BIP39-Phrase (24 Woerter, 256 bit Entropie) ...");
+        const mnemonic = await generateMnemonic();
+        const seed = await mnemonicToSeed(mnemonic);
+        const address = await rfofAddressFrom(seed);
+        const record = await encryptPhrase(password, mnemonic);
+        record.address = address;
+        localStorage.setItem(walletStoreKey(), JSON.stringify(record));
+        rfofAddress = address;
+        walletEmpty.classList.add("hidden");
+        walletReady.classList.remove("hidden");
+        setIdentityStatus("RFOF-Wallet erzeugt. Die Phrase liegt nur AES-256-GCM verschluesselt ab.", "ok");
+        updateWalletStatus();
+      } catch (err) {
+        setIdentityStatus("Fehler: " + err.message, "err");
+      } finally {
+        walletCreateForm.querySelector("button").disabled = false;
+        walletPassword.value = "";
+        walletPassword2.value = "";
+      }
+    });
+
+    function hidePhrase() {
+      if (phraseTimer) {
+        clearTimeout(phraseTimer);
+        phraseTimer = null;
+      }
+      phraseBox.textContent = "";
+      phraseBox.classList.add("hidden");
+      revealPassword.value = "";
+      phraseHint.textContent = "";
+      phraseHint.className = "phrase-hint";
+    }
+
+    phraseRevealForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const record = loadWalletRecord();
+      if (!record) return;
+      try {
+        const mnemonic = await decryptPhrase(revealPassword.value, record);
+        phraseBox.textContent = mnemonic;
+        phraseBox.classList.remove("hidden");
+        phraseHint.textContent = "Die Phrase wird in 60 s automatisch ausgeblendet.";
+        phraseHint.className = "phrase-hint";
+        if (phraseTimer) clearTimeout(phraseTimer);
+        phraseTimer = setTimeout(hidePhrase, PHRASE_TTL_MS);
+      } catch (err) {
+        phraseBox.classList.add("hidden");
+        phraseHint.textContent = "Falsches Wallet-Passwort.";
+        phraseHint.className = "phrase-hint err";
+      }
+    });
+
+    document.querySelectorAll(".oauth-btn").forEach((btn) => {
+      btn.addEventListener("click", () => startOAuth(btn.dataset.oauth));
+    });
+
+    function startOAuth(provider) {
+      const cfg = OAUTH_CONFIG[provider];
+      if (!cfg) return;
+      if (provider === "telegram" ? !cfg.botId : !cfg.clientId) {
+        setHint(cfg.name + "-Login: erst die Client-ID bzw. Bot-ID in index.html (OAUTH_CONFIG) hinterlegen.", "err");
+        return;
+      }
+      const url = new URL(cfg.authUrl);
+      url.searchParams.set("client_id", provider === "telegram" ? cfg.botId : cfg.clientId);
+      url.searchParams.set("redirect_uri", OAUTH_REDIRECT);
+      url.searchParams.set("state", provider);
+      if (provider === "telegram") {
+        url.searchParams.set("origin", window.location.origin);
+        url.searchParams.set("request_access", "write");
+      } else {
+        url.searchParams.set("response_type", "code");
+        url.searchParams.set("scope", cfg.scope);
+      }
+      if (provider === "google" || provider === "microsoft") {
+        url.searchParams.set("prompt", "select_account");
+      }
+      const popup = window.open(url.toString(), "rfof-oauth", "popup,width=480,height=640");
+      if (!popup) {
+        setHint("Popup blockiert - bitte Popups für diese Seite erlauben.", "err");
+        return;
+      }
+      setHint(cfg.name + "-Login geöffnet - Account im Popup auswählen ...");
+    }
+
+    window.addEventListener("message", async (event) => {
+      if (event.origin !== window.location.origin || !event.data || event.data.type !== "rfof-oauth") return;
+      const { provider, code, error } = event.data;
+      const cfg = OAUTH_CONFIG[provider];
+      if (!cfg) return;
+      if (error || !code) {
+        setHint(cfg.name + "-Login abgebrochen: " + (error || "kein Code erhalten"), "err");
+        return;
+      }
+      setHint(cfg.name + ": Code erhalten - Austausch am Node (/api/account/oauth) ...");
+      try {
+        const res = await fetch(AUTH_API + "/oauth", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ provider, code }),
+        });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(body.error || res.statusText);
+        sessionStorage.setItem(SESSION_KEY, body.username);
+        sessionStorage.setItem(SESSION_TOKEN, body.token);
+        setMode(true);
+        showApp(body.username);
+      } catch (err) {
+        setHint("OAuth-Austausch fehlgeschlagen: " + err.message, "err");
+      }
     });
 
     const existingSession = sessionStorage.getItem(SESSION_KEY);

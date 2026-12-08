@@ -68,6 +68,47 @@ Ist die Node nicht erreichbar, fällt die Seite in einen **Offchain-Modus**
 pro Netz on-chain, der lokale Fallback ist rein offchain. Für produktiven Betrieb:
 `rfof-node run --tls-cert cert.pem --tls-key key.pem` (HTTPS).
 
+### Social-Login (Google / GitHub / Telegram / Microsoft)
+
+Im Login-Panel gibt es zusätzlich OAuth-Buttons. Sie öffnen den
+Konto-Auswahl-Popup des jeweiligen Anbieters und geben den Autorisierungs-Code
+per `postMessage` an die Seite zurück (`web/oauth/callback.html` ist die
+Redirect-URI). Konfiguration in `index.html` unter `OAUTH_CONFIG`:
+
+- `google.clientId` — Google Cloud Console → OAuth-Client (Web),
+  Redirect-URI: `https://<host>/web/oauth/callback.html`
+- `github.clientId` — GitHub → OAuth App, Callback-URL wie oben
+- `microsoft.clientId` — Azure App-Registrierung (Plattform Web),
+  Redirect-URI wie oben
+- `telegram.botId` — Bot über @BotFather anlegen und die Domain freischalten
+  (Telegram nutzt kein klassisches OAuth; der Rückgabewert kommt als
+  Base64-Hash `tgAuthResult` und muss im Callback zusätzlich geparst werden)
+
+Ohne hinterlegte Client-ID zeigt der Button einen klaren Hinweis. Den
+Token-Austausch nimmt die Node unter `POST /api/account/oauth` vor — dort sind
+Provider-Client-IDs/-Secrets zu hinterlegen; bis dahin antwortet der Endpunkt
+mit `501 Not Implemented`.
+
+### RFOF-Wallet in den Einstellungen
+
+Nach dem Login legt der Benutzer in „Einstellungen · RFOF-Wallet“ direkt zum
+Account (kein separates Identitätsobjekt) eine Wallet an:
+
+- **BIP39-Phrase, 24 Wörter** (256 bit Entropie, offizielle
+  BIP39-Englisch-Wortliste aus `web/assets/bip39-english.js`)
+- **Seed:** PBKDF2-HMAC-SHA512(mnemonic, „mnemonic“, 2048 Iterationen) —
+  BIP39-Spezifikation
+- **RFOF-Adresse:** HKDF-SHA256-Subkey (`info = "RFOF/address/v1"`) →
+  Bech32-artige Base32-Kodierung mit Prüfsumme, Format
+  `rfof1…` (44 Zeichen)
+- **Speicherung:** die Phrase wird ausschließlich **AES-256-GCM-verschlüsselt**
+  abgelegt; der Schlüssel wird per **PBKDF2-HMAC-SHA256 (210.000 Iterationen,
+  16-Byte-Salt, 12-Byte-IV)** aus dem Wallet-Passwort abgeleitet
+- **Einsehen:** nur nach Passworteingabe, Anzeige mit 60-s-Auto-Ausblendung
+- Pro Account ein eigener `localStorage`-Schlüssel (`rfof.wallet.v1.<user>`);
+  TON-, EVM- und SOL-Adressen kommen von den verbundenen Wallets
+  (TON Connect, MetaMask, Phantom) und werden daneben angezeigt
+
 ## Simulation (Python)
 
 ```bash
@@ -79,6 +120,33 @@ python3 pows_sim.py 30 20000
 Die Szenarien zeigen: GPU-Farm ohne Stake/Speicher → 0 % Blockanteil,
 Whale ohne Hashrate → 0 %, Provider der seine Speicherzusage senkt →
 sinkender Anteil.
+
+### Verwendete Kryptografie (on-chain + off-chain)
+
+| # | Verfahren | Zweck | Ort | Status |
+|---|-----------|-------|-----|--------|
+| 1 | PBKDF2-HMAC-SHA256, 210k Iter. | Account-Hash on-chain | `node/accounts` | implementiert |
+| 2 | Zufalls-Salt (16 B, CSPRNG) | Account-/Wallet-KDF | Node + Client | implementiert |
+| 3 | Konstantzeit-Vergleich (`subtle`) | Passwort-Prüfung | `node/accounts` | implementiert |
+| 4 | Session-Tokens (32 B CSPRNG, 24 h TTL) | Login-Sitzungen | `node/accounts` | implementiert |
+| 5 | PBKDF2-HMAC-SHA256, 210k Iter. | Wallet-Passwort → AES-Key | Client (`index.html`) | implementiert |
+| 6 | AES-256-GCM (12-B-IV) | Phrase at rest | Client (`index.html`) | implementiert |
+| 7 | PBKDF2-HMAC-SHA512, 2048 Iter. | BIP39-Seed | Client (`index.html`) | implementiert |
+| 8 | BIP39-Prüfsumme (SHA-256) | Phrase-Integrität | Client (`index.html`) | implementiert |
+| 9 | HKDF-SHA256 | Subkey-/Adressableitung | Client (`index.html`) | implementiert |
+| 10 | Base32-Bech32-Adressen + SHA-256-Prüfsumme | RFOF-Adressformat | Client (`index.html`) | implementiert |
+| 11 | SHA-256 | Offchain-Fallback-Auth + PoWS-Mining | `index.html`, `node/pows` | implementiert |
+| 12 | SHA3-256 | Cell-Inhaltsadressen, Block-CellRoot | `node/cell`, `node/chain` | implementiert |
+| 13 | ed25519-Keypairs | Wallet-Adressen (`rfof-node wallet new`) | `node/cmd/rfof-node` | implementiert |
+| 14 | PoST-Challenge/Proof | Verfügbarkeitsbeweis für Cells | `node/storage`, `node/pows` | implementiert |
+| 15 | TLS 1.3 (HTTPS) | Transport | `rfof-node run --tls-*` | implementiert |
+| 16 | TON Connect (Ed25519-Signaturen) | TON-Wallet-Verbindung | `index.html` | implementiert |
+| 17 | EIP-1193/`eth_requestAccounts` | EVM-Verbindung (MetaMask) | `index.html` | implementiert |
+| 18 | Phantom-Provider | Solana-Verbindung | `index.html` | implementiert |
+| 19 | secp256k1/ECDSA-Transaktionssignaturen | ETH/SOL-Sends aus der App | Client + Node | geplant |
+| 20 | Argon2id (alternativer KDF) | Passwort-Hashing-Option | Node + Client | geplant |
+| 21 | BLAKE3 | optionales Cell-Hashing | `crates/rfof-core` | geplant |
+| 22 | CRC32C in BOC-Container | Cell-Integrität | `node/cell` | geplant |
 
 ## React-Wallet
 

@@ -40,6 +40,7 @@ func NewServer(bc *chain.Blockchain, staticDir string) *Server {
 	s.Mux.HandleFunc("POST /api/account/login", s.handleAccountLogin)
 	s.Mux.HandleFunc("GET /api/account/me", s.handleAccountMe)
 	s.Mux.HandleFunc("POST /api/account/logout", s.handleAccountLogout)
+	s.Mux.HandleFunc("POST /api/account/oauth", s.handleAccountOAuth)
 	s.Mux.HandleFunc("GET /api/chaininfo", s.handleChainInfo)
 	s.Mux.HandleFunc("GET /api/blocks", s.handleBlocks)
 	s.Mux.HandleFunc("GET /api/balance/", s.handleBalance)
@@ -183,6 +184,18 @@ func (s *Server) handleAccountLogout(w http.ResponseWriter, r *http.Request) {
 	s.sessions.Revoke(token)
 	s.sessionsMu.Unlock()
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (s *Server) handleAccountOAuth(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Provider string `json:"provider"`
+		Code     string `json:"code"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	writeErr(w, http.StatusNotImplemented, fmt.Errorf("oauth token exchange for %q is not configured: set provider client id and secret on the node", req.Provider))
 }
 
 func (s *Server) handleChainInfo(w http.ResponseWriter, r *http.Request) {

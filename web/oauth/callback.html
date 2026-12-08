@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>RFOF OAuth-Rueckkehr</title>
+  <style>
+    body { font-family: "Segoe UI", system-ui, sans-serif; background: #0b0f14; color: #e6edf3;
+           display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; }
+    p { font-size: 15px; }
+  </style>
+</head>
+<body>
+  <p id="status">Zurueck vom Anbieter ...</p>
+  <script>
+    (function () {
+      var params = new URLSearchParams(window.location.search);
+      var provider = params.get("state") || params.get("provider") || "";
+      var code = params.get("code");
+      var error = params.get("error_description") || params.get("error");
+      if (window.opener) {
+        window.opener.postMessage(
+          { type: "rfof-oauth", provider: provider, code: code, error: error },
+          window.location.origin
+        );
+      }
+      document.getElementById("status").textContent = code
+        ? "Login-Daten uebergeben - dieses Fenster kann geschlossen werden."
+        : ("Keine Autorisierung erhalten" + (error ? ": " + error : "") + ". Fenster kann geschlossen werden.");
+    })();
+  </script>
+</body>
+</html>
