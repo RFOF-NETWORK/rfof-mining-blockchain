@@ -1,7 +1,18 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { chainInfo, blocks, cells, storeCell, rentCell, proveCell } from "./api.js";
 
 export default function App() {
+  const identity = useMemo(() => {
+    const params = new URLSearchParams(window.location.search);
+    return {
+      account: params.get("account") || "",
+      rfof12: params.get("rfof12") || "",
+      rfof24: params.get("rfof24") || "",
+      ton: params.get("ton") || "",
+      evm: params.get("evm") || "",
+      sol: params.get("sol") || "",
+    };
+  }, []);
   const [info, setInfo] = useState(null);
   const [chainBlocks, setChainBlocks] = useState([]);
   const [storedCells, setStoredCells] = useState([]);
@@ -69,6 +80,24 @@ export default function App() {
       </header>
       <main>
         <section className="card">
+          <h2>Wallet-Adressen</h2>
+          <div className="block">
+            Account: <b>{identity.account || "-"}</b>
+          </div>
+          {[
+            ["RFOF (12 W)", identity.rfof12],
+            ["RFOF (24 W)", identity.rfof24],
+            ["TON", identity.ton],
+            ["EVM (ETH)", identity.evm],
+            ["SOL", identity.sol],
+          ].map(([name, value]) => (
+            <div className="block" key={name}>
+              {name}: <b>{value || "nicht verbunden"}</b>
+            </div>
+          ))}
+        </section>
+
+        <section className="card">
           <h2>Chain</h2>
           {chainBlocks.map((b) => (
             <div className="block" key={b.height}>
@@ -82,8 +111,8 @@ export default function App() {
           <h2>Speicher mieten</h2>
           <form onSubmit={onStore}>
             <label>
-              Account
-              <input name="owner" defaultValue="alice" required />
+              Account (Maskierungsname)
+              <input name="owner" defaultValue={identity.account || "alice"} required />
             </label>
             <label>
               Daten (Text)
@@ -101,8 +130,8 @@ export default function App() {
           <h2>Cell-Verlängerung</h2>
           <form onSubmit={onRent}>
             <label>
-              Account
-              <input name="owner" defaultValue="alice" required />
+              Account (Maskierungsname)
+              <input name="owner" defaultValue={identity.account || "alice"} required />
             </label>
             <label>
               Cell-Adresse (hex)
