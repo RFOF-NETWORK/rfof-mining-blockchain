@@ -1,0 +1,74 @@
+;; StorageCell — FunC version of the RFOF storage contract.
+;;
+;; op 0x73746f72  store(data ref, prepaid_blocks) -> content-addressed cell
+;; op 0x72656e74  rent(addr, blocks)              -> extend expiry
+;; op 0x70726f76  prove(addr, seed)               -> availability response
+;;
+;; Half of every rent payment is marked burned (deflationary pressure).
+
+#pragma version >=0.4.0;
+
+global int rent_price_per_block;
+global cell rent_expiries;
+global int fees_burned;
+global int owner_addr;
+
+const int op_store = 0x73746f72;
+const int op_rent = 0x72656e74;
+const int op_prove = 0x70726f76;
+
+() recv_internal(int msg_value, cell in_msg_full, slice in_msg_body) impure {
+    var cs = in_msg_full.begin_parse();
+    int msg_flags = cs~load_uint(4);
+    slice sender_address = cs~load_msg_addr();
+
+    rent_price_per_block = 10;
+
+    int op = in_msg_body~load_uint(32);
+
+    if (op == op_store) {
+        cell data = in_msg_body~load_ref();
+        int prepaid_blocks = in_msg_body~load_uint(32);
+        int price = rent_price_per_block * prepaid_blocks;
+        throw_unless(401, msg_value >= price);
+        int addr = cell_hash(data);
+        cell expiries = rent_expiries;
+        var (ok, old_expiry, found, next) = expiries.udict_set?(256, addr, prepaid_blocks);
+        rent_expiries = next;
+        int burned = price / 2;
+        fees_burned = fees_burned + burned;
+        builder resp = begin_cell()
+            .store_uint(op_store, 32)
+            .store_uint(addr, 256)
+            .store_uint(prepaid_blocks, 32);
+        send_raw_message(end_cell(resp), 64);
+    }
+
+    if (op == op_rent) {
+        int addr = in_msg_body~load_uint(256);
+        int blocks = in_msg_body~load_uint(32);
+        int price = rent_price_per_block * blocks;
+        throw_unless(401, msg_value >= price);
+        cell expiries = rent_expiries;
+        var (found, expiry, ok, next) = expiries.udict_get?(256, addr);
+        throw_unless(404, found);
+        var (ok2, new_expiry, found2, next2) = next.udict_set?(256, addr, expiry + blocks);
+        rent_expiries = next2;
+        int burned = price / 2;
+        fees_burned = fees_burned + burned;
+    }
+
+    if (op == op_prove) {
+        int addr = in_msg_body~load_uint(256);
+        int seed = in_msg_body~load_uint(256);
+        cell expiries = rent_expiries;
+        var (found, expiry, ok, next) = expiries.udict_get?(256, addr);
+        throw_unless(404, found);
+        builder resp = begin_cell()
+            .store_uint(op_prove, 32)
+            .store_uint(addr, 256)
+            .store_uint(seed, 256)
+            .store_uint(addr ^ seed, 256);
+        send_raw_message(end_cell(resp), 0);
+    }
+}

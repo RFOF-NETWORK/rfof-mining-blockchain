@@ -1,0 +1,99 @@
+.\" Man page for rfof-node (RFOF mining blockchain PoWS prototype).
+.TH RFOF-NODE 1 "December 2026" "rfof-node 0.1.0" "User Commands"
+.SH NAME
+rfof-node \- RFOF Mining-Blockchain node (PoWS prototype)
+.SH SYNOPSIS
+.B rfof-node
+.I command
+.RI [ options ]
+.SH DESCRIPTION
+.B rfof-node
+runs a prototype node of the RFOF mining blockchain. Consensus is
+.B PoWS
+(Proof of Work & Stake): block production requires hash work weighted by
+stake and a long-term storage commitment. Every block mints RFOF tokens and
+anchors the Merkle root of all stored content-addressed cells (BOC format,
+TON-inspired).
+.SH COMMANDS
+.TP
+.B run
+Start the node and its REST API.
+.TP
+.B simulate
+Produce a number of blocks with seed validators and print PoWS statistics.
+.TP
+.B wallet new
+Generate an ed25519 keypair and print the derived address.
+.TP
+.B tokenomics
+Print the emission schedule and rent burn split.
+.TP
+.B version
+Print the version.
+.SH RUN OPTIONS
+.TP
+.BI \-\-addr " addr"
+HTTP listen address (default \fB:8080\fR).
+.TP
+.BI \-\-static " dir"
+Directory with the wallet UI to serve at \fB/\fR.
+.TP
+.BI \-\-validators " n"
+Seed validators (default 4).
+.TP
+.BI \-\-stake " amount"
+Seed stake per validator (default 10000).
+.SH SIMULATE OPTIONS
+.TP
+.BI \-\-blocks " n"
+Number of blocks to produce (default 20).
+.TP
+.B \-\-store
+Include a storage operation in every third block (default on,
+disable with \fB\-\-store=false\fR).
+.SH HTTP API
+.TS
+tab(;);
+l l.
+GET /api/chaininfo;height, difficulty, fund, burned, cells
+GET /api/blocks;all blocks with hash and score
+GET /api/balance/{id};balance and stake of an account
+POST /api/mine;produce a block for a validator
+POST /api/stake;set stake and register a validator
+POST /api/storage/store;store a cell (base64 data) with prepaid rent
+POST /api/storage/rent;extend the rent of a cell
+POST /api/storage/prove;run a PoST availability challenge
+GET /api/storage/list;list stored cells
+.TE
+.SH TOKENOMICS
+.TP
+50 RFOF per block, halving every 21,024,000 blocks (4 years at 6 s slots).
+.TP
+Reward split: 80% miner, 20% ecosystem fund.
+.TP
+Rent split: 50% burned, 50% to providers/fund.
+.SH EXAMPLES
+.PP
+Run a local node with the bundled wallet UI:
+.PP
+.nf
+.RS
+rfof-node run \-\-addr :8080 \-\-static ../web/static
+.RE
+.fi
+.PP
+Simulate 30 blocks and show the winner distribution:
+.PP
+.nf
+.RS
+rfof-node simulate \-\-blocks 30 \-\-validators 5
+.RE
+.fi
+.SH FILES
+.I docs/konzept.md
+.RS
+The concept document this prototype implements.
+.RE
+.SH SEE ALSO
+.BR go (1),
+.BR python3 (1)

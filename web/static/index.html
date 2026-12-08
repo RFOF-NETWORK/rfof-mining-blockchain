@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RFOF Wallet — PoWS Mining-Blockchain</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>RFOF <span>PoWS</span> Wallet</h1>
+    <div id="chaininfo" class="chaininfo">verbinde mit Node …</div>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>Chain</h2>
+      <div id="blocks" class="blocks"></div>
+    </section>
+
+    <section class="card">
+      <h2>Speicher mieten</h2>
+      <form id="store-form">
+        <label>Account
+          <input name="owner" value="alice" required>
+        </label>
+        <label>Daten (Text)
+          <input name="data" placeholder="Meine Cloud-Datei" required>
+        </label>
+        <label>Blöcke vorausbezahlt
+          <input name="blocks" type="number" value="100" min="1" required>
+        </label>
+        <button type="submit">Cell storen</button>
+      </form>
+      <div id="store-result" class="result"></div>
+    </section>
+
+    <section class="card">
+      <h2>Cell-Verlängerung</h2>
+      <form id="rent-form">
+        <label>Account
+          <input name="owner" value="alice" required>
+        </label>
+        <label>Cell-Adresse (hex)
+          <input name="address" placeholder="32-byte hash" required>
+        </label>
+        <label>Blöcke
+          <input name="blocks" type="number" value="100" min="1" required>
+        </label>
+        <button type="submit">Miete verlängern</button>
+      </form>
+      <div id="rent-result" class="result"></div>
+    </section>
+
+    <section class="card">
+      <h2>Verfügbarkeitsbeweis (PoST)</h2>
+      <form id="prove-form">
+        <label>Cell-Adresse (hex)
+          <input name="address" required>
+        </label>
+        <label>Seed (hex, 64 Zeichen)
+          <input name="seed" value="000000000000000000000000000000000000000000000000000000000000002a" required>
+        </label>
+        <button type="submit">Challenge stellen</button>
+      </form>
+      <div id="prove-result" class="result"></div>
+    </section>
+
+    <section class="card">
+      <h2>Gespeicherte Cells</h2>
+      <div id="cells" class="cells"></div>
+    </section>
+  </main>
+
+  <footer>
+    RFOF Mining-Blockchain — PoWS-Prototyp (Proof of Work &amp; Stake)
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
