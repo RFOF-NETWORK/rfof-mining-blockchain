@@ -111,10 +111,23 @@ Konfiguration in `index.html` unter `OAUTH_CONFIG`:
   (Telegram nutzt kein klassisches OAuth; der Rückgabewert kommt als
   Base64-Hash `tgAuthResult` und muss im Callback zusätzlich geparst werden)
 
-Ohne hinterlegte Client-ID zeigt der Button einen klaren Hinweis. Den
-Token-Austausch nimmt die Node unter `POST /api/account/oauth` vor — dort sind
-Provider-Client-IDs/-Secrets zu hinterlegen; bis dahin antwortet der Endpunkt
-mit `501 Not Implemented`.
+Ohne hinterlegte Client-ID zeigt der Button einen klaren Hinweis. Die Flows:
+
+- **Google & Microsoft (echter Login, serverless)**: Authorization Code Flow
+  mit **PKCE** — kein Client-Secret nötig. Der Code wird direkt im Browser
+  gegen den Token-Endpunkt des Anbieters getauscht, das `id_token` (JWT)
+  geparst und der Account offchain angelegt (Maskierungsname `anonym-…`,
+  editierbar). Funktioniert auch ohne Node.
+- **Telegram (echter Login)**: `oauth.telegram.org`-Flow mit `bot_id`;
+  die Rückgabe kommt als Base64-Hash `tg_auth_result` und wird im Callback
+  geparst. Vorher per @BotFather `/setdomain` die Domain freischalten.
+- **GitHub (braucht Node-Backend)**: GitHub erlaubt den Token-Austausch nicht
+  im Browser (kein CORS). Der Code wird an `POST /api/account/oauth` der Node
+  geschickt — dort sind Provider-Client-ID/-Secret zu hinterlegen; bis dahin
+  antwortet der Endpunkt mit `501 Not Implemented`.
+
+CSRF-Schutz über zufällige, in der Session gehaltene `state`-Parameter,
+die beim Rückkehr-Callback verifiziert werden.
 
 ### RFOF-Wallet in den Einstellungen
 
