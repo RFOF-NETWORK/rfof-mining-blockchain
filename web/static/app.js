@@ -31,38 +31,73 @@ async function refreshChainInfo() {
   }
 }
 
+function fillList(el, emptyText, buildEntries) {
+  el.textContent = "";
+  const entries = buildEntries();
+  if (!entries.length) {
+    const empty = document.createElement("div");
+    empty.className = "block";
+    empty.textContent = emptyText;
+    el.appendChild(empty);
+    return;
+  }
+  entries.forEach((entry) => el.appendChild(entry));
+}
+
+function entryDiv(className) {
+  const div = document.createElement("div");
+  div.className = className;
+  return div;
+}
+
 async function refreshBlocks() {
+  const el = $("#blocks");
   try {
     const blocks = await api("/api/blocks");
-    const list = blocks
-      .slice(-8)
-      .reverse()
-      .map(
-        (b) =>
-          `<div class="block">#${b.height} by <b>${b.proposer}</b> · ` +
-          `ops ${b.ops} · score ${Number(b.score).toFixed(1)} · ` +
-          `<span title="${b.hash}">${b.hash.slice(0, 16)}…</span></div>`
-      )
-      .join("");
-    $("#blocks").innerHTML = list || "<div class='block'>noch keine Blöcke</div>";
+    fillList(el, "noch keine Blöcke", () =>
+      blocks.slice(-8).reverse().map((b) => {
+        const div = entryDiv("block");
+        div.textContent = `#${b.height} by `;
+        const who = document.createElement("b");
+        who.textContent = b.proposer;
+        div.appendChild(who);
+        div.appendChild(
+          document.createTextNode(
+            ` · ops ${b.ops} · score ${Number(b.score).toFixed(1)} · `
+          )
+        );
+        const hash = document.createElement("span");
+        hash.title = b.hash;
+        hash.textContent = `${b.hash.slice(0, 16)}…`;
+        div.appendChild(hash);
+        return div;
+      })
+    );
   } catch (err) {
-    $("#blocks").innerHTML = `<div class="block">${err.message}</div>`;
+    fillList(el, "Fehler: " + err.message, () => []);
   }
 }
 
 async function refreshCells() {
+  const el = $("#cells");
   try {
     const cells = await api("/api/storage/list");
-    const list = cells
-      .map(
-        (c) =>
-          `<div class="cell-entry"><b>${c.address.slice(0, 20)}…</b> · ` +
-          `owner ${c.owner} · ${c.size} B · bis Block ${c.expiry}</div>`
-      )
-      .join("");
-    $("#cells").innerHTML = list || "<div class='cell-entry'>keine Cells gespeichert</div>";
+    fillList(el, "keine Cells gespeichert", () =>
+      cells.map((c) => {
+        const div = entryDiv("cell-entry");
+        const addr = document.createElement("b");
+        addr.textContent = `${c.address.slice(0, 20)}…`;
+        div.appendChild(addr);
+        div.appendChild(
+          document.createTextNode(
+            ` · owner ${c.owner} · ${c.size} B · bis Block ${c.expiry}`
+          )
+        );
+        return div;
+      })
+    );
   } catch (err) {
-    $("#cells").innerHTML = `<div class="cell-entry">${err.message}</div>`;
+    fillList(el, "Fehler: " + err.message, () => []);
   }
 }
 
