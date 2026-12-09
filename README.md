@@ -301,6 +301,38 @@ sich **zwei RFOF-Adressen**:
   SOL-Adressen kommen von den verbundenen Wallets (TON Connect, MetaMask,
   Phantom) und werden daneben angezeigt
 
+## RFOF Connect — der universelle Stecker
+
+`web/connect/rfof-connect.js` ist ein abhängigkeitsfreies ES-Modul, das jede
+statische RFOF-Frontend-Seite (GitHub Pages, Vercel, Telegram Mini App) mit
+einem einzigen `<script type="module">` an die eigene Node anschließt:
+
+- **Maske statt Identität:** aus jeder Provider-Identity (Supabase-ID,
+  Benutzername, OAuth-Sub) wird per SHA-256 eine stabile Maske
+  `rfof-<hex12>` abgeleitet — nie eine E-Mail, nie ein Klartext-Name.
+- **Ein Account, eine Session:** Register (409-tolerant) → Login →
+  vereinheitlichte `X-RFOF-Session` (24 h), abgelegt unter
+  `rfof.connect.v1` — derselbe Schlüssel in allen Frontends.
+- **Geräte-Passwort statt Passwort-Wiederverwendung:** einmalig 32 Byte
+  CSPRNG, nur lokal (`rfof.connect.pw.v1`), nie im Repo.
+- **Alle 16 ABI-Endpunkte** als Sockets (`call("balance", { params: { id } })`),
+  direkt gegen die Node oder proxyt durch die TGRAM-Kabel-Box
+  (`boxUrl` statt `nodeUrl`).
+- **Session bleibt Träger:** auth-Pflichtige Dosen (`accountMe`,
+  `accountLogout`, `transfer`) bekommen den Header automatisch.
+
+```js
+import { createRfofConnect } from './rfof-connect.js';
+const rfof = createRfofConnect({ nodeUrl: 'https://node.example.com' });
+await rfof.ensureSession({ identity: userId });   // Kabel einstecken
+await rfof.call('chaininfo');                     // Dose benutzen
+await rfof.logout();                              // überall abmelden
+```
+
+Getestet (`node --test web/connect/`, 7 Tests, auch in CI): Masken-Stabilität,
+Register/Login-Flow inkl. 409, Session-Header nur bei auth-Dosen, Pfad-Param-
+Encoding, Logout serverseitig + lokal, Box-Proxy-Modus.
+
 ## RFOF-SDK und ABI
 
 Schlüsselfertige Entwickler-Infrastruktur: das SDK [`sdk/js/`](sdk/js/README.md)

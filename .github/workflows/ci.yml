@@ -47,6 +47,8 @@ jobs:
       - name: Test SDK
         working-directory: sdk/js
         run: npm test
+      - name: Test RFOF Connect
+        run: node --test web/connect/rfof-connect.test.mjs
 
   wallet-ui:
     runs-on: ubuntu-latest
