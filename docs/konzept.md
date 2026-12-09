@@ -31,11 +31,11 @@ flowchart TD
 ```
 
 ### Regeln (Vorschlag)
-- **Emissionskurve:** Halbierung alle 4 Jahre, Anfangsemission 50 T/RFOF pro Block.
+- **Emissionskurve:** Halbierung alle 4 Jahre, Anfangsemission 50 RFOF pro Block.
 - **Slashen:** Falsche Speicherzeuge verlieren Stake, nicht nur Tokens.
 - **Speicher-PoW-Anker:** Der Hash des Blocks enthält die Wurzel (Merkle-Wurzel) aller belegten Cells, so ist Speicherbeweis direkt im Konsens verankert.
 
-## 3. Cell-Modell (ANGELEHNT an TON)
+## 3. Cell-Modell (angelehnt an TON)
 
 Wie bei TON werden alle Daten in **Cells** organisiert: kleinste unveränderliche Einheiten mit Referenzen auf weitere Cells (DAG statt linearer Liste). Ein Cell enthält max. ~1023 Byte Nutzdaten + bis zu 4 Referenzen.
 
@@ -78,7 +78,8 @@ flowchart LR
 ```
 
 - **Layer-1 (Kern):** PoWS-Konsens, Cell-Storage, Token-Emission. Implementierung: Rust oder Go (Substrat-ähnlich oder eigenes Client-Framework).
-- **TON-Sidechain:** Native Anbindung, da TON ebenfalls Cells/BOC nutzt: BOC-Darstellungen können fast 1:1 gespiegelt werden. Zusätzlich TVM-kompatible Contracts für TON-Nutzer.
+- **TON-Sidechain:** Native Anbindung, da TON ebenfalls Cells/BOC nutzt: BOC-Darstellungen können fast 1:1 gespiegelt werden. Zusätzlich TVM-kompatible Contracts für TON-Nutze
+r.
 - **Ethereum-/Solana-Sidechain:** EVM- und SPL-Wrapper des RFOF-Tokens, damit Storage-Mietverträge auch dort bezahlt werden können.
 
 ## 6. Interface & Rest (Knotensoftware)
