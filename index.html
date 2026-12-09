@@ -612,6 +612,7 @@
       },
     };
     const OAUTH_REDIRECT = new URL("web/oauth/callback.html", window.location.href).toString();
+    const OAUTH_STATE_KEY = "rfof.oauth.state.";
 
     const authPanel = document.getElementById("auth-panel");
     const appPanel = document.getElementById("app-panel");
@@ -665,6 +666,32 @@
       return Array.from(new Uint8Array(buffer))
         .map((b) => b.toString(16).padStart(2, "0"))
         .join("");
+    }
+
+    function b64urlEncode(bytes) {
+      let binary = "";
+      new Uint8Array(bytes).forEach((b) => {
+        binary += String.fromCharCode(b);
+      });
+      return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    }
+
+    function b64urlDecode(text) {
+      const b64 = text.replace(/-/g, "+").replace(/_/g, "/");
+      return new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)));
+    }
+
+    async function pkcePair() {
+      const verifier = b64urlEncode(crypto.getRandomValues(new Uint8Array(32)));
+      const digest = await crypto.subtle.digest(
+        "SHA-256",
+        new TextEncoder().encode(verifier)
+      );
+      return { verifier, challenge: b64urlEncode(digest) };
+    }
+
+    function jwtPayload(token) {
+      return JSON.parse(b64urlDecode(token.split(".")[1]));
     }
 
     async function hashPassword(password, saltHex) {
@@ -1275,19 +1302,40 @@
         return;
       }
       const url = new URL(cfg.authUrl);
-      url.searchParams.set("client_id", provider === "telegram" ? cfg.botId : cfg.clientId);
-      url.searchParams.set("redirect_uri", OAUTH_REDIRECT);
-      url.searchParams.set("state", provider);
+      const state = provider + "." + b64urlEncode(crypto.getRandomValues(new Uint8Array(16)));
+      const pkce = { state };
+      url.searchParams.set("state", state);
       if (provider === "telegram") {
+        url.searchParams.set("bot_id", cfg.botId);
         url.searchParams.set("origin", window.location.origin);
         url.searchParams.set("request_access", "write");
       } else {
-        url.searchParams.set("response_type", "code");
+        url.searchParams.set("client_id", cfg.clientId);
+        url.searchParams.set("redirect_uri", OAUTH_REDIRECT);
         url.searchParams.set("scope", cfg.scope);
       }
       if (provider === "google" || provider === "microsoft") {
+        url.searchParams.set("response_type", "code");
         url.searchParams.set("prompt", "select_account");
+        pkce.flow = "pkce";
+      } else if (provider === "github") {
+        url.searchParams.set("response_type", "code");
+        pkce.flow = "backend";
+      } else if (provider === "telegram") {
+        pkce.flow = "telegram";
       }
+      if (pkce.flow === "pkce") {
+        pkcePair().then(({ verifier, challenge }) => {
+          pkce.verifier = verifier;
+          sessionStorage.setItem(OAUTH_STATE_KEY + provider, JSON.stringify(pkce));
+          url.searchParams.set("code_challenge", challenge);
+          url.searchParams.set("code_challenge_method", "S256");
+          window.open(url.toString(), "rfof-oauth", "popup,width=480,height=640");
+        });
+        setHint(cfg.name + "-Login geöffnet (echter Provider-Login mit PKCE) ...");
+        return;
+      }
+      sessionStorage.setItem(OAUTH_STATE_KEY + provider, JSON.stringify(pkce));
       const popup = window.open(url.toString(), "rfof-oauth", "popup,width=480,height=640");
       if (!popup) {
         setHint("Popup blockiert - bitte Popups für diese Seite erlauben.", "err");
@@ -1296,37 +1344,138 @@
       setHint(cfg.name + "-Login geöffnet - Account im Popup auswählen ...");
     }
 
+    async function exchangePkce(provider, code) {
+      const cfg = OAUTH_CONFIG[provider];
+      const stored = JSON.parse(sessionStorage.getItem(OAUTH_STATE_KEY + provider) || "null");
+      if (!stored || !stored.verifier) {
+        throw new Error("PKCE-Sitzung abgelaufen - bitte erneut einloggen.");
+      }
+      const tokenUrl = provider === "google"
+        ? "https://oauth2.googleapis.com/token"
+        : "https://login.microsoftonline.com/common/oauth2/v2.0/token";
+      const body = new URLSearchParams({
+        grant_type: "authorization_code",
+        code,
+        client_id: cfg.clientId,
+        redirect_uri: OAUTH_REDIRECT,
+        code_verifier: stored.verifier,
+      });
+      const res = await fetch(tokenUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error_description || data.error || "Token-Austausch fehlgeschlagen");
+      }
+      return jwtPayload(data.id_token);
+    }
+
+    function oauthAccountKey(provider, profile) {
+      return provider + ":" + (profile.sub || profile.id || "");
+    }
+
+    async function loginWithOAuth(provider, profile) {
+      const key = oauthAccountKey(provider, profile);
+      const accounts = loadAccounts();
+      if (!accounts[key]) {
+        accounts[key] = {
+          salt: null,
+          oauth: {
+            provider,
+            sub: profile.sub || profile.id || "",
+            email: profile.email || "",
+            name: profile.name || profile.first_name || profile.username || "",
+          },
+        };
+        saveAccounts(accounts);
+      }
+      sessionStorage.setItem(SESSION_KEY, key);
+      sessionStorage.setItem(SESSION_TOKEN, "oauth:" + toHex(crypto.getRandomValues(new Uint8Array(32))));
+      setMode(false);
+      showApp(key, false);
+      sessionUser.textContent = maskName;
+      setHint("Login über " + OAUTH_CONFIG[provider].name + " erfolgreich (offchain, serverless).", "ok");
+      fetch(AUTH_API + "/oauth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ provider, sub: profile.sub || profile.id || "", email: profile.email || "" }),
+      }).catch(() => {});
+    }
+
     window.addEventListener("message", async (event) => {
       if (event.origin !== window.location.origin || !event.data || event.data.type !== "rfof-oauth") return;
-      const { provider, code, error } = event.data;
+      const { provider, code, user, state, error } = event.data;
       const cfg = OAUTH_CONFIG[provider];
       if (!cfg) return;
-      if (error || !code) {
-        setHint(cfg.name + "-Login abgebrochen: " + (error || "kein Code erhalten"), "err");
+      const stored = JSON.parse(sessionStorage.getItem(OAUTH_STATE_KEY + provider) || "null");
+      if (error) {
+        setHint(cfg.name + "-Login abgebrochen: " + error, "err");
         return;
       }
-      setHint(cfg.name + ": Code erhalten - Austausch am Node (/api/account/oauth) ...");
+      if (!stored || (state && stored.state !== state)) {
+        setHint(cfg.name + ": Sitzung ungültig (state) - bitte erneut einloggen.", "err");
+        return;
+      }
       try {
-        const res = await fetch(AUTH_API + "/oauth", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ provider, code }),
-        });
-        const body = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(body.error || res.statusText);
-        sessionStorage.setItem(SESSION_KEY, body.username);
-        sessionStorage.setItem(SESSION_TOKEN, body.token);
-        setMode(true);
-        showApp(body.username, false);
+        if (stored.flow === "pkce" && code) {
+          const profile = await exchangePkce(provider, code);
+          await loginWithOAuth(provider, profile);
+          return;
+        }
+        if (stored.flow === "telegram" && user) {
+          await loginWithOAuth(provider, user);
+          return;
+        }
+        if (stored.flow === "backend" && code) {
+          setHint(cfg.name + ": Code erhalten - Austausch am Node (/api/account/oauth) ...");
+          const res = await fetch(AUTH_API + "/oauth", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ provider, code }),
+          });
+          const body = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(body.error || res.statusText);
+          sessionStorage.setItem(SESSION_KEY, body.username);
+          sessionStorage.setItem(SESSION_TOKEN, body.token);
+          setMode(true);
+          showApp(body.username);
+          return;
+        }
+        setHint(cfg.name + ": keine Autorisierung erhalten.", "err");
       } catch (err) {
-        setHint("OAuth-Austausch fehlgeschlagen: " + err.message, "err");
+        setHint(cfg.name + "-Login fehlgeschlagen: " + err.message, "err");
       }
     });
 
     const existingSession = sessionStorage.getItem(SESSION_KEY);
     if (existingSession && loadAccounts()[existingSession]) {
-      showApp(existingSession);
+      const record = loadAccounts()[existingSession];
+      if (record.oauth) {
+        showApp(existingSession, false);
+        sessionUser.textContent = maskName;
+      } else {
+        showApp(existingSession);
+      }
     }
+
+    (function handleTelegramHash() {
+      const match = /tg_auth_result=([^&]+)/.exec(window.location.hash);
+      if (!match) return;
+      history.replaceState(null, "", window.location.pathname + window.location.search);
+      try {
+        const user = JSON.parse(b64urlDecode(match[1]));
+        if (window.opener && window.opener !== window) {
+          window.opener.postMessage({ type: "rfof-oauth", provider: "telegram", user }, window.location.origin);
+          window.close();
+          return;
+        }
+        loginWithOAuth("telegram", user);
+      } catch (err) {
+        setHint("Telegram-Login fehlgeschlagen: " + err.message, "err");
+      }
+    })();
   </script>
 </body>
 </html>

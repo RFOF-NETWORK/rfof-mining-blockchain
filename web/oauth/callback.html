@@ -14,18 +14,34 @@
   <script>
     (function () {
       var params = new URLSearchParams(window.location.search);
-      var provider = params.get("state") || params.get("provider") || "";
+      var provider = params.get("state") || "";
+      var dot = provider.indexOf(".");
+      if (dot > 0) provider = provider.slice(0, dot);
+      if (!provider && window.location.hash.indexOf("tg_auth_result=") === 1) provider = "telegram";
       var code = params.get("code");
       var error = params.get("error_description") || params.get("error");
+      var user = null;
+      var hashMatch = /tg_auth_result=([^&]+)/.exec(window.location.hash);
+      if (hashMatch) {
+        try {
+          var b64 = hashMatch[1].replace(/-/g, "+").replace(/_/g, "/");
+          user = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b64), function (c) { return c.charCodeAt(0); })));
+        } catch (err) {
+          error = error || "Telegram-Daten unlesbar";
+        }
+      }
       if (window.opener) {
         window.opener.postMessage(
-          { type: "rfof-oauth", provider: provider, code: code, error: error },
+          { type: "rfof-oauth", provider: provider, code: code, user: user, error: error, state: params.get("state") },
           window.location.origin
         );
       }
-      document.getElementById("status").textContent = code
-        ? "Login-Daten uebergeben - dieses Fenster kann geschlossen werden."
-        : ("Keine Autorisierung erhalten" + (error ? ": " + error : "") + ". Fenster kann geschlossen werden.");
+      var status = document.getElementById("status");
+      if (code || user) {
+        status.textContent = "Login-Daten uebergeben - dieses Fenster kann geschlossen werden.";
+      } else {
+        status.textContent = "Keine Autorisierung erhalten" + (error ? ": " + error : "") + ". Fenster kann geschlossen werden.";
+      }
     })();
   </script>
 </body>
