@@ -590,9 +590,9 @@
     const OAUTH_CONFIG = {
       google: {
         name: "Google",
-        clientId: "1043962635264-49lgmurmmn7fe61onsc9pdl03q6fqj73.apps.googleusercontent.com",
+        clientId: "1043962635264-eckiqv3bguv904vfbs3lkbg0tnr6gael.apps.googleusercontent.com",
         authUrl: "https://accounts.google.com/o/oauth2/v2/auth",
-        scope: "openid email profile",
+        scope: "openid profile",
       },
       github: {
         name: "GitHub",
@@ -610,7 +610,7 @@
         name: "Microsoft",
         clientId: "43437632-f361-4690-97b6-80f0e7407278",
         authUrl: "https://login.microsoftonline.com/common/oauth2/v2.0/authorize",
-        scope: "openid email profile",
+        scope: "openid profile",
       },
     };
     const OAUTH_REDIRECT = new URL("web/oauth/callback.html", window.location.href).toString();
@@ -1410,8 +1410,6 @@
           oauth: {
             provider,
             sub: profile.sub || profile.id || "",
-            email: profile.email || "",
-            name: profile.name || profile.first_name || profile.username || "",
           },
         };
         saveAccounts(accounts);
@@ -1425,7 +1423,7 @@
       fetch(AUTH_API + "/oauth", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ provider, sub: profile.sub || profile.id || "", email: profile.email || "" }),
+        body: JSON.stringify({ provider, sub: profile.sub || profile.id || "" }),
       }).catch(() => {});
     }
 
@@ -1447,6 +1445,7 @@
         if (stored.flow === "pkce" && code) {
           const profile = await exchangePkce(provider, code);
           await loginWithOAuth(provider, profile);
+          window.focus();
           return;
         }
         if (stored.flow === "telegram" && user) {
