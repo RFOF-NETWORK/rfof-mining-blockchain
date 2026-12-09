@@ -275,6 +275,157 @@ cargo test
 spiegeln den Storage-Contract für die geplante TON-Sidechain. Build benötigt
 die TON-Toolchain (`tact` bzw. `func`), die nicht Teil dieses Prototyp-Repo ist.
 
+## TON-Ökosystem: verwandte Projekte und Neben-Repos
+
+Die Organisationen hinter dem TON-Ökosystem, aus dem RFOF Muster übernimmt
+(Indexierung, Governance, Wallet-Connect, KI-Agenten, Compute-Mining):
+
+### toncenter (Betreiber von toncenter.com)
+
+- [ton-indexer](https://github.com/toncenter/ton-indexer) — SQL-basierter
+  Blockchain-Indexer (C++/Docker/PostgreSQL); für Eigenbetrieb braucht er eine
+  TON-Full-Node und beträchtliche Server-Hardware. Für den RFOF-Prototyp ist
+  die [ton-http-api](https://github.com/toncenter/ton-http-api) (Public-API
+  von toncenter.com) der pragmatischere Datenquellen-Ersatz.
+- [tonweb](https://github.com/toncenter/tonweb) — JavaScript-SDK für TON;
+  [tonweb-mnemonic](https://github.com/toncenter/tonweb-mnemonic) als
+  Vergleichspunkt zur eigenen BIP39-Ableitung.
+- [pytonlib](https://github.com/toncenter/pytonlib) — Python-SDK via tonlib,
+  passend zum Python-Simulator in `simulator/`.
+- [payment-processor](https://github.com/toncenter/payment-processor) —
+  Webhook-basierter Payment-Prozessor (eine Wallet pro User, kein
+  Payment-Commingling) — Muster für Miet-/Rent-Zahlungen.
+- [ton-wallet](https://github.com/toncenter/ton-wallet) — Web-Wallet und
+  Browser-Extension.
+
+### ton-blockchain (117 Repos: Toolchain, Contracts, Verifier)
+
+- [acton](https://github.com/ton-blockchain/acton) — offizielle TOLK-Toolchain
+  (Rust-CLI, Simulator mit Mainnet-Fork, TS-Wrapper, CI-Image
+  `ghcr.io/ton-blockchain/acton`, TON-Verifier-Integration);
+  [acton-contracts](https://github.com/ton-blockchain/acton-contracts) enthält
+  Ökosystem-Contracts in Tolk. RFOF-Contracts sind Tact/FunC — ein Port wäre
+  über [convert-func-to-tolk](https://github.com/ton-blockchain/convert-func-to-tolk)
+  machbar.
+- [verifier](https://github.com/ton-blockchain/verifier) — verifier.ton.org
+  selbst (Open Source): nach dem ersten Deploy der RFOF-Contracts dort die
+  Sources publisieren, um Contract-Integrität beweisbar zu machen.
+- [skills](https://github.com/ton-blockchain/skills) — wiederverwendbare
+  Coding-Agent-Skills für TON-Entwicklung (offizielle KI-Agent-Unterstützung).
+- [sandbox](https://github.com/ton-blockchain/sandbox) — lokaler TON-Emulator;
+  [TxTracer](https://github.com/ton-blockchain/TxTracer) zum Tracen und
+  Debuggen von Transaktionen;
+  [tvm-web-viewer](https://github.com/ton-blockchain/tvm-web-viewer) führt
+  Transaktionen im Browser aus.
+- [jetton-contract](https://github.com/ton-blockchain/jetton-contract) und
+  [nft-contract](https://github.com/ton-blockchain/nft-contract) —
+  Referenz-Implementierungen für einen späteren RFOF-Jetton bzw.
+  SBT-Miner-Badges (soulbound, Ownership-Proof, Revocation).
+- [storage-gateway](https://github.com/ton-blockchain/storage-gateway) —
+  TON-Storage-Gateway mit Bezahl-Muster, strukturell verwandt mit dem
+  RFOF-OpRent-Flow.
+- [ton-connect](https://github.com/ton-blockchain/ton-connect) — das Protokoll
+  hinter dem TonConnect-Button der Wallet-UI.
+
+### ton.vote — betrieben von Orbs (nicht ton-blockchain)
+
+Vier Open-Source-Repos, deren Architektur (Contracts on-chain + Cache-API +
+statisches Pages-Frontend + Verifier-Link) dem RFOF-Dualismus
+Serverless/Serverfull entspricht:
+
+- [ton-vote](https://github.com/orbs-network/ton-vote) — React-Frontend,
+  deployed auf GitHub Pages.
+- [ton-vote-contracts](https://github.com/orbs-network/ton-vote-contracts) —
+  Governance-Contracts (Stimmabgabe = kleine TON-Transaktion mit Kommentar,
+  Ergebnisse werden off-chain berechnet und sind per Verifier prüfbar).
+- [ton-vote-contracts-sdk](https://github.com/orbs-network/ton-vote-contracts-sdk) —
+  TypeScript-SDK für die Contracts.
+- [ton-vote-cache](https://github.com/orbs-network/ton-vote-cache) —
+  Cache-Server (das Muster hinter `api.ton.vote`).
+
+Relevanz: Vorlage für eine spätere RFOF-Governance, in der Miner über
+Protokoll-Parameter (blockReward, RentPricePerCell) abstimmen.
+
+### tonapi.io / Tonkeeper
+
+- [tonapi](https://github.com/tonkeeper/tonapi) — Dokumentation zu tonapi.io
+  (REST/Streaming/Webhooks, Free-Tier); SDKs:
+  [tonapi-js](https://github.com/tonkeeper/tonapi-js), tonapi-go, tonapi-ts.
+- [ton-connect](https://github.com/tonkeeper/ton-connect) — Login-Protokoll
+  von Tonkeeper;
+  [tonapi-oauth-demo](https://github.com/tonkeeper/tonapi-oauth-demo) als
+  Vergleichspunkt zum eigenen OAuth-Flow.
+- [ton-console](https://github.com/tonkeeper/ton-console) — SaaS-Backend für
+  dApps, Tokens und Payments;
+  [wallet-api](https://github.com/tonkeeper/wallet-api) — Wallet-API-Backend.
+- [ton-assets](https://github.com/tonkeeper/ton-assets) — Token-Metadaten und
+  Scam-Listen (Datengrundlage für Trust-Scores).
+
+### DYOR.io
+
+Closed Source (GitHub-Org `DYOR-io` ohne öffentliche Repos) — nur die
+öffentliche API ist konsumierbar (Token-Analytics, Trust-Score, Scam-Marks);
+relevant, sobald ein RFOF-Jetton existiert.
+
+### Telegram (Login-/Bot-Grundlage)
+
+- [tdlib/td](https://github.com/tdlib/td) — Telegram-Database-Library
+  (MTProto-Fundament).
+- [tdlib/telegram-bot-api](https://github.com/tdlib/telegram-bot-api) —
+  offizieller Bot-API-Server zur Selbsthaltung, falls die RFOF-Node
+  Bot-Webhooks ohne Dritt-Abhängigkeit verarbeiten will.
+
+### TON × KI-Agenten (agents.ton.org und Umgebung)
+
+- **[agents.ton.org](https://agents.ton.org/getting-started#create-wallet)** —
+  offizielle TON-Agentic-Wallets (Umsetzung:
+  [ton-connect/kit](https://github.com/ton-connect/kit), `@ton/mcp`).
+  Installation für beliebige MCP-Clients (Cursor, Claude Desktop, Windsurf,
+  Codex): `npx skills add ton-connect/kit/packages/mcp`. Das Safety-Design:
+  der Agent hält nur einen **Operator-Key** und signiert Transaktionen; der
+  User deployt den Wallet-Contract aus seinem eigenen TON-Wallet und bleibt
+  **Owner** — Zugriff ist jederzeit über das Dashboard entziehbar, Keys sind
+  ohne Redeploy rotierbar. Dieses Operator/Owner-Muster passt zum
+  RFOF-Maskierungsmodell: die Maske (Bot/Automation) agiert, der echte
+  Account bleibt Herr der Daten.
+- [teleton-agent](https://github.com/TONresistor/teleton-agent) (MIT) —
+  autonomer Telegram-Agent mit nativer TON-Integration (131 Tools,
+  DEX-Swaps, DNS, NFTs, Plugin-SDK).
+- [ton-agent-kit](https://github.com/Andy00L/ton-agent-kit) — TypeScript-SDK,
+  das beliebige KI-Agenten an TON anbindet (75 Actions, 12 Plugins,
+  On-Chain-Agent-Registry mit Escrow + Reputation in Tact, x402-Payments,
+  MCP-Server) — das Registry/Escrow-Muster passt konzeptionell zum
+  PoWS-Mining.
+- [TONAIAgent](https://github.com/xlabtg/TONAIAgent) — autonomes
+  Trading-Agent-System als Telegram Mini App;
+  [ton-ai-core](https://github.com/isopen/ton-ai-core) — leichtgewichtiges
+  Agent-Framework für TON.
+
+### Cocoon — Telegrams dezentrales KI-Compute-Netz
+
+- [TelegramMessenger/cocoon](https://github.com/TelegramMessenger/cocoon) —
+  offizielles Telegram-Repo. COCOON (Confidential Compute Open Network)
+  betreibt KI-Modelle in Trusted Execution Environments: GPU-Besitzer
+  verdienen TON für Compute-Dienste, App-Entwickler buchen verifizierbare
+  KI-Rechenleistung, Worker- und Model-Images sind reproduzierbar buildbar
+  (SHA-256-Checksums gegen das TEE-Release — dieselbe
+  Integritäts-Philosophie wie verifier.ton.org).
+- [gocoon](https://github.com/TONresistor/gocoon) — reiner Go-Client
+  (Library + CLI + Browser-Runner) für das COCOON-Netz, gleiches Protokoll
+  wie der offizielle C++-Client; von Teleton als keyless LLM-Provider
+  genutzt. Da die RFOF-Node in Go geschrieben ist, wäre das die nativ
+  passende Bibliothek für eine spätere Anbindung.
+
+Relevanz für RFOF: Cocoon ist konzeptionell der nächste Verwandte —
+Mining = Compute/Storage bereitstellen, dafür Coin verdienen. Konkrete
+Anschlusspunkte: (1) ein RFOF-Miner könnte gleichzeitig COCOON-Worker sein
+(Dual-Mining auf derselben Hardware), (2) das Operator-Key-Muster der
+Agentic-Wallets für Bot-/Node-Automation übernehmen, (3) die
+TEE-Integritätsnachweise von Cocoon als Richtung für den
+Verfügbarkeitsbeweis (PoST) jenseits der Seed-Challenge, (4) gocoon als
+Go-Bibliothek für die Node.
+
+
 ## Stand bezogen auf die Roadmap (konzept.md, Abschnitt 7)
 
 - ✅ Phase 1: Whitepaper/Tokenomics (`docs/konzept.md`, `token`-Paket, `tokenomics`-CLI)
