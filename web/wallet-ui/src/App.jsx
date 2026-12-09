@@ -165,6 +165,7 @@ export default function App() {
   const [quoteOk, setQuoteOk] = useState(true);
   const [quoteLabel, setQuoteLabel] = useState("");
   const [web3Open, setWeb3Open] = useState(false);
+  const [settingsView, setSettingsView] = useState("main");
   const networksRef = useRef(networks);
   const sessionsRef = useRef(sessions);
   const videoRef = useRef(null);
@@ -940,6 +941,29 @@ export default function App() {
         </section>
         {settingsOpen && (
           <section className="card settings">
+            <div className="settings-head">
+              {settingsView === "profile" ? (
+                <button type="button" className="settings-back" onClick={() => setSettingsView("main")}>← Einstellungen</button>
+              ) : (
+                <button type="button" className="settings-back" onClick={() => setSettingsView("profile")}>👤 Profil</button>
+              )}
+            </div>
+            {settingsView === "profile" ? (
+              <ProfileHub
+                account={session || identity.account}
+                maskName={identity.account}
+                rfof12={rfof12}
+                rfof24={rfof24}
+                ton={tonAddress}
+                evm={evmAddress}
+                sol={solAddress}
+                ok={ok}
+                info={info}
+                phraseStatus={{ "12": !!(records["12"] || identity.rfof12), "24": !!(records["24"] || identity.rfof24) }}
+                hasDeviceKey={!!deviceKey()}
+              />
+            ) : (
+            <>
             <h2>Einstellungen · RFOF-Wallet</h2>
             <div className="block">
               Account: <b>{session}</b>
@@ -1060,6 +1084,8 @@ export default function App() {
               </div>
             ))}
             {walletMsg && <div className={walletOk ? "result ok" : "result err"}>{walletMsg}</div>}
+            </>
+            )}
           </section>
         )}
 
@@ -1419,28 +1445,12 @@ export default function App() {
         {tab === "appcenter" && <AppCenter accountKey={session || identity.account} />}
         {tab === "ai" && <AiHub />}
         {tab === "gaming" && <GamingHub />}
-        {tab === "profile" && (
-          <ProfileHub
-            account={session || identity.account}
-            maskName={identity.account}
-            rfof12={rfof12}
-            rfof24={rfof24}
-            ton={tonAddress}
-            evm={evmAddress}
-            sol={solAddress}
-            ok={ok}
-            info={info}
-            phraseStatus={{ "12": !!(records["12"] || identity.rfof12), "24": !!(records["24"] || identity.rfof24) }}
-            hasDeviceKey={!!deviceKey()}
-          />
-        )}
         <nav className="bottom-nav">
           {[
             ["appcenter", "🧩", "App Center"],
             ["home", "🏠", "Home"],
             ["ai", "🤖", "AI"],
             ["gaming", "🎮", "Gaming Hub"],
-            ["profile", "👤", "Profil"],
             ["docs", "📄", "Docs"],
           ].map(([key, icon, label]) => (
             <button

@@ -1004,3 +1004,29 @@ main {
     transform: translateY(0);
   }
 }
+
+.settings-head {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 6px;
+}
+
+.settings-back {
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: transparent;
+  color: inherit;
+  border-radius: 999px;
+  padding: 5px 16px;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.settings-back:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.settings-back:focus-visible {
+  outline: 2px solid #4da3ff;
+  outline-offset: 2px;
+}
