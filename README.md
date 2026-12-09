@@ -255,7 +255,10 @@ die beim Rückkehr-Callback verifiziert werden.
 
 Die Node verifiziert Provider-Callbacks serverseitig — Secrets gehören
 ausschließlich in die `.env` des Node-Servers (nie ins Repo, nie ins
-Frontend):
+Frontend). Vorlage: [`.env.example`](.env.example) — einmal kopieren
+(`cp .env.example .env`) und die Secrets eintragen. Die Node lädt `.env`
+beim Start automatisch aus dem Arbeitsverzeichnis (bestehende
+Umgebungsvariablen haben Vorrang, leere Platzhalter werden ignoriert):
 
 - `GITHUB_CLIENT_ID` + `GITHUB_CLIENT_SECRET` — aktiviert den
   Code→Token-Austausch für GitHub (`POST /api/account/oauth` mit
