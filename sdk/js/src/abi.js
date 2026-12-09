@@ -1,4 +1,4 @@
-export const OP = { STORE: 0, RENT: 1, REGISTER: 2 };
+export const OP = { STORE: 0, RENT: 1, REGISTER: 2, TRANSFER: 3 };
 
 export const CELL = {
   FORMAT: "RBOC",

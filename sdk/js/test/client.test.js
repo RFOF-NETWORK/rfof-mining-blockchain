@@ -30,6 +30,16 @@ function startMockServer() {
           }
         } else if (req.url === "/api/storage/store") {
           res.end(JSON.stringify({ received: JSON.parse(body) }));
+        } else if (req.url === "/api/transfer" && req.method === "POST") {
+          const { from, to, amount } = JSON.parse(body);
+          if (from === "alice" && to === "bob" && amount > 0) {
+            res.end(JSON.stringify({ from, to, amount, height: 2 }));
+          } else {
+            res.statusCode = 400;
+            res.end(JSON.stringify({ error: "chain: insufficient balance" }));
+          }
+        } else if (req.url === "/api/history/bob" && req.method === "GET") {
+          res.end(JSON.stringify({ account: "bob", count: 1, events: [{ height: 2, direction: "in", counterparty: "alice", amount: 5 }] }));
         } else if (req.url === "/api/blocks") {
           res.statusCode = 429;
           res.end(JSON.stringify({ error: "too many attempts, try again later" }));
@@ -59,6 +69,24 @@ test("client registers, logs in, sends the session header and encodes data", asy
     const err = await client.blocks().catch((e) => e);
     assert.ok(err instanceof RfofApiError);
     assert.equal(err.status, 429);
+  } finally {
+    server.close();
+  }
+});
+
+test("client sends transfers and reads history", async () => {
+  const { server, port } = await startMockServer();
+  try {
+    const client = new RfofClient({ baseUrl: `http://127.0.0.1:${port}` });
+    const tx = await client.transfer({ from: "alice", to: "bob", amount: 5 });
+    assert.equal(tx.height, 2);
+    const hist = await client.history("bob");
+    assert.equal(hist.count, 1);
+    assert.equal(hist.events[0].direction, "in");
+    await assert.rejects(
+      () => client.transfer({ from: "alice", to: "bob", amount: 0 }),
+      RfofApiError
+    );
   } finally {
     server.close();
   }

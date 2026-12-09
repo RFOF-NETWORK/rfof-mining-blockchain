@@ -107,6 +107,14 @@ export class RfofClient {
   storageList() {
     return this.request("GET", "/api/storage/list");
   }
+
+  transfer({ from, to, amount }) {
+    return this.request("POST", "/api/transfer", { from, to, amount });
+  }
+
+  history(accountId) {
+    return this.request("GET", "/api/history/" + encodeURIComponent(accountId));
+  }
 }
 
 function BufferlessToB64(bytes) {

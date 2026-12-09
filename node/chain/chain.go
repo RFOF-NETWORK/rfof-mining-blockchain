@@ -19,8 +19,10 @@ var (
 	ErrNoCandidate    = errors.New("chain: no valid PoWS candidate")
 	ErrBadHeight      = errors.New("chain: height mismatch")
 	ErrNotStaked      = errors.New("chain: validator has no stake")
-	ErrDuplicateUser  = errors.New("chain: username already registered")
-	ErrUnknownUser    = errors.New("chain: username not registered")
+	ErrDuplicateUser       = errors.New("chain: username already registered")
+	ErrUnknownUser         = errors.New("chain: username not registered")
+	ErrInsufficientBalance = errors.New("chain: insufficient balance")
+	ErrBadTransferTo       = errors.New("chain: invalid transfer recipient")
 	TargetSlotTime    = 6.0
 	RentPricePerCell  = 10
 	RentBlocksPerUnit = 100
@@ -32,6 +34,7 @@ const (
 	OpStore OpKind = iota
 	OpRent
 	OpRegister
+	OpTransfer
 )
 
 type Op struct {
@@ -40,6 +43,8 @@ type Op struct {
 	Data    []byte `json:"data,omitempty"`
 	Address []byte `json:"address,omitempty"`
 	Blocks  uint64 `json:"blocks,omitempty"`
+	To      string `json:"to,omitempty"`
+	Amount  uint64 `json:"amount,omitempty"`
 }
 
 type Block struct {
@@ -224,6 +229,17 @@ func (bc *Blockchain) apply(b *Block) error {
 	if root != b.CellRoot {
 		return ErrBadCellRoot
 	}
+	for _, op := range b.Ops {
+		if op.Kind != OpTransfer {
+			continue
+		}
+		if op.To == "" || op.To == op.Owner {
+			return ErrBadTransferTo
+		}
+		if bc.State.Balances[op.Owner] < op.Amount {
+			return ErrInsufficientBalance
+		}
+	}
 
 	reward := token.RewardAt(b.Height)
 	miner, eco := token.SplitReward(reward)
@@ -271,6 +287,9 @@ func (bc *Blockchain) apply(b *Block) error {
 				return ErrDuplicateUser
 			}
 			bc.State.Accounts[rec.Username] = rec
+		case OpTransfer:
+			bc.State.Balances[op.Owner] -= op.Amount
+			bc.State.Balances[op.To] += op.Amount
 		}
 	}
 

@@ -88,6 +88,8 @@ func NewServer(bc *chain.Blockchain, staticDir string) *Server {
 	s.Mux.HandleFunc("GET /api/balance/", s.handleBalance)
 	s.Mux.HandleFunc("POST /api/mine", s.handleMine)
 	s.Mux.HandleFunc("POST /api/stake", s.handleStake)
+	s.Mux.HandleFunc("POST /api/transfer", s.handleTransfer)
+	s.Mux.HandleFunc("GET /api/history/", s.handleHistory)
 	s.Mux.HandleFunc("POST /api/storage/store", s.handleStore)
 	s.Mux.HandleFunc("POST /api/storage/rent", s.handleRent)
 	s.Mux.HandleFunc("POST /api/storage/prove", s.handleProve)
@@ -333,6 +335,94 @@ func (s *Server) handleStake(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"account": req.Account,
 		"stake":   s.Chain.State.Stakes[req.Account],
+	})
+}
+
+type transferRequest struct {
+	From   string `json:"from"`
+	To     string `json:"to"`
+	Amount uint64 `json:"amount"`
+}
+
+func (s *Server) handleTransfer(w http.ResponseWriter, r *http.Request) {
+	var req transferRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	if user, ok := s.sessionUser(r); ok {
+		req.From = user
+	}
+	if req.Amount == 0 {
+		writeErr(w, http.StatusBadRequest, fmt.Errorf("amount must be positive"))
+		return
+	}
+	if !accounts.ValidUsername(req.From) {
+		writeErr(w, http.StatusBadRequest, accounts.ErrBadUsername)
+		return
+	}
+	if !accounts.ValidUsername(req.To) {
+		writeErr(w, http.StatusBadRequest, accounts.ErrBadUsername)
+		return
+	}
+	if !s.allowAuth(r, req.From) {
+		writeErr(w, http.StatusTooManyRequests, errRateLimited)
+		return
+	}
+	op := chain.Op{Kind: chain.OpTransfer, Owner: req.From, To: req.To, Amount: req.Amount}
+	block, err := s.Chain.ProduceBlock(req.From, []chain.Op{op})
+	if err != nil {
+		status := http.StatusConflict
+		if err == chain.ErrInsufficientBalance {
+			status = http.StatusBadRequest
+		}
+		writeErr(w, status, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"from":     req.From,
+		"to":       req.To,
+		"amount":   req.Amount,
+		"height":   block.Height,
+		"hash":     hex.EncodeToString(block.Hash[:]),
+	})
+}
+
+func (s *Server) handleHistory(w http.ResponseWriter, r *http.Request) {
+	id := strings.TrimPrefix(r.URL.Path, "/api/history/")
+	if id == "" {
+		writeErr(w, http.StatusBadRequest, fmt.Errorf("missing account id"))
+		return
+	}
+	events := make([]map[string]any, 0)
+	for _, b := range s.Chain.Blocks {
+		for _, op := range b.Ops {
+			if op.Kind != chain.OpTransfer {
+				continue
+			}
+			if op.Owner != id && op.To != id {
+				continue
+			}
+			direction := "out"
+			counterparty := op.To
+			if op.To == id {
+				direction = "in"
+				counterparty = op.Owner
+			}
+			events = append(events, map[string]any{
+				"height":       b.Height,
+				"direction":    direction,
+				"counterparty": counterparty,
+				"amount":       op.Amount,
+				"blockHash":    hex.EncodeToString(b.Hash[:]),
+				"timestamp":    b.Timestamp,
+			})
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"account": id,
+		"count":   len(events),
+		"events":  events,
 	})
 }
 

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "RFOF Mining-Blockchain ABI",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "chain": {
     "name": "RFOF",
     "consensus": "PoWS (Proof of Work & Stake)",
@@ -81,6 +81,26 @@
           "name": "record",
           "type": "AccountRecord",
           "embedded": "on-chain cell"
+        }
+      ]
+    },
+    {
+      "name": "transfer",
+      "kind": 3,
+      "fields": [
+        {
+          "name": "owner",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{2,32}$"
+        },
+        {
+          "name": "to",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{2,32}$"
+        },
+        {
+          "name": "amount",
+          "type": "uint64"
         }
       ]
     }
@@ -262,7 +282,7 @@
         "group": "chain",
         "auth": false,
         "params": [],
-        "description": "Höhe, Difficulty, Cell-Zähler, Ecosystem-Fund, Burned."
+        "description": "H\u00f6he, Difficulty, Cell-Z\u00e4hler, Ecosystem-Fund, Burned."
       },
       {
         "name": "blocks",
@@ -271,7 +291,7 @@
         "group": "chain",
         "auth": false,
         "params": [],
-        "description": "Alle Blöcke mit Proposer, Ops, PoWS-Score, CellRoot."
+        "description": "Alle Bl\u00f6cke mit Proposer, Ops, PoWS-Score, CellRoot."
       },
       {
         "name": "balance",
@@ -321,7 +341,7 @@
             "type": "number"
           }
         ],
-        "description": "Stake setzen (erhöht das PoWS-Gewicht)."
+        "description": "Stake setzen (erh\u00f6ht das PoWS-Gewicht)."
       },
       {
         "name": "storageStore",
@@ -372,7 +392,7 @@
             "type": "number"
           }
         ],
-        "description": "Miete für eine bestehende Cell verlängern."
+        "description": "Miete f\u00fcr eine bestehende Cell verl\u00e4ngern."
       },
       {
         "name": "storageProve",
@@ -392,7 +412,7 @@
             "type": "string"
           }
         ],
-        "description": "PoST-Verfügbarkeitsbeweis für eine Cell stellen."
+        "description": "PoST-Verf\u00fcgbarkeitsbeweis f\u00fcr eine Cell stellen."
       },
       {
         "name": "storageList",
@@ -401,8 +421,52 @@
         "group": "storage",
         "auth": false,
         "params": [],
-        "description": "Alle gespeicherten Cells mit Owner, Größe, Ablauf-Block."
+        "description": "Alle gespeicherten Cells mit Owner, Gr\u00f6\u00dfe, Ablauf-Block."
+      },
+      {
+        "name": "transfer",
+        "method": "POST",
+        "path": "/api/transfer",
+        "group": "transfer",
+        "auth": true,
+        "params": [
+          {
+            "name": "from",
+            "in": "body",
+            "type": "string"
+          },
+          {
+            "name": "to",
+            "in": "body",
+            "type": "string"
+          },
+          {
+            "name": "amount",
+            "in": "body",
+            "type": "uint64"
+          }
+        ],
+        "description": "RFOF-Transfer als OpTransfer (Kind 3) on-chain verankern; mit Session wird \"from\" aus der Session uebernommen."
+      },
+      {
+        "name": "history",
+        "method": "GET",
+        "path": "/api/history/{id}",
+        "group": "transfer",
+        "auth": false,
+        "params": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string"
+          }
+        ],
+        "description": "Transaktionshistorie eines Accounts (alle OpTransfer mit Richtung, Gegenpartei, Hoehe, Block-Hash)."
       }
+    ],
+    "transfer": [
+      "POST /api/transfer",
+      "GET /api/history/{id}"
     ]
   }
 }

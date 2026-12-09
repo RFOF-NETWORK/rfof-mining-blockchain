@@ -2,7 +2,28 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { chainInfo, blocks, cells, storeCell, rentCell, proveCell, api } from "./api.js";
 import { sessionAccount, sessionToken, clearSession, deviceKey, loadWalletRecords, saveWalletRecords, decryptPhrase } from "./identity.js";
 import { generateMnemonic, mnemonicToSeed, deriveRfofAddress, encryptPhrase } from "../../../sdk/js/src/crypto.js";
-import { fetchBalances, fetchPortfolio, makeQr, sendTon, sendEvm, sendSol, openSwap, scanFromVideo } from "./actions.js";
+import {
+  fetchBalances,
+  fetchPortfolio,
+  makeQr,
+  sendTon,
+  sendEvm,
+  sendSol,
+  openSwap,
+  scanFromVideo,
+  NETWORKS,
+  networkFor,
+  fetchTonJettons,
+  fetchEvmTokens,
+  fetchSolTokens,
+  rfofBalance,
+  rfofTransfer,
+  fetchTonHistory,
+  fetchEvmHistory,
+  fetchSolHistory,
+  fetchRfofHistory,
+  fetchSwapQuote,
+} from "./actions.js";
 import { AppCenter, AiHub, GamingHub, ProfileHub } from "./hub.jsx";
 import abi from "../../../sdk/abi/rfof-abi.json";
 
@@ -130,6 +151,20 @@ export default function App() {
   const [nowTs, setNowTs] = useState(Date.now());
   const [portfolio, setPortfolio] = useState(null);
   const [portfolioMsg, setPortfolioMsg] = useState("");
+  const [networks, setNetworks] = useState(() => {
+    try {
+      return { ton: "main", evm: "main", sol: "main", ...JSON.parse(localStorage.getItem("rfof.networks.v1") || "{}") };
+    } catch (err) {
+      return { ton: "main", evm: "main", sol: "main" };
+    }
+  });
+  const [tokenRows, setTokenRows] = useState([]);
+  const [historyRows, setHistoryRows] = useState([]);
+  const [quote, setQuote] = useState(null);
+  const [quoteMsg, setQuoteMsg] = useState("");
+  const [quoteOk, setQuoteOk] = useState(true);
+  const [quoteLabel, setQuoteLabel] = useState("");
+  const networksRef = useRef(networks);
   const sessionsRef = useRef(sessions);
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
@@ -240,6 +275,15 @@ export default function App() {
     const t = setInterval(() => setNowTs(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
+
+  useEffect(() => {
+    networksRef.current = networks;
+    localStorage.setItem("rfof.networks.v1", JSON.stringify(networks));
+  }, [networks]);
+
+  function toggleNetwork(chainKey) {
+    setNetworks((cur) => ({ ...cur, [chainKey]: cur[chainKey] === "main" ? "test" : "main" }));
+  }
 
   useEffect(() => {
     let live = true;
@@ -398,11 +442,49 @@ export default function App() {
     setPanel(name);
     if (name === "balance") {
       setBalanceRows([]);
+      setTokenRows([]);
+      const net = networksRef.current;
+      const jobs = [
+        tonAddress
+          ? fetchTonJettons(tonAddress, networkFor(net, "ton")).then((rows) =>
+              rows.map((r) => ["Jetton (TON " + networkFor(net, "ton") + ")", r])
+            )
+          : Promise.resolve([]),
+        evmAddress
+          ? fetchEvmTokens(evmAddress, networkFor(net, "evm")).then((rows) =>
+              rows.map((r) => ["ERC-20 (EVM " + networkFor(net, "evm") + ")", r])
+            )
+          : Promise.resolve([]),
+        solAddress
+          ? fetchSolTokens(solAddress, networkFor(net, "sol")).then((rows) =>
+              rows.map((r) => ["SPL-Token (SOL " + networkFor(net, "sol") + ")", r])
+            )
+          : Promise.resolve([]),
+      ];
       try {
-        setBalanceRows(await fetchBalances({ ton: tonAddress, evm: evmAddress, sol: solAddress }));
+        setBalanceRows(await fetchBalances({ rfof: sessionAccount() || identity.account, ton: tonAddress, evm: evmAddress, sol: solAddress }, net));
+        setTokenRows((await Promise.all(jobs)).flat());
       } catch (err) {
         setAction("Saldenabruf fehlgeschlagen: " + err.message, true);
       }
+    }
+    if (name === "history") {
+      setHistoryRows([]);
+      const net = networksRef.current;
+      const jobs = [];
+      if (sessionAccount() || identity.account) {
+        jobs.push(fetchRfofHistory(sessionAccount() || identity.account).catch((e) => [{ chain: "RFOF", direction: "err", counterparty: "—", amount: e.message, when: "", ref: "" }]));
+      }
+      if (tonAddress) {
+        jobs.push(fetchTonHistory(tonAddress, networkFor(net, "ton")).catch((e) => [{ chain: "TON", direction: "err", counterparty: "—", amount: e.message, when: "", ref: "" }]));
+      }
+      if (evmAddress) {
+        jobs.push(fetchEvmHistory(evmAddress, networkFor(net, "evm")).catch((e) => [{ chain: "EVM", direction: "err", counterparty: "—", amount: e.message, when: "", ref: "" }]));
+      }
+      if (solAddress) {
+        jobs.push(fetchSolHistory(solAddress, networkFor(net, "sol")).catch((e) => [{ chain: "SOL", direction: "err", counterparty: "—", amount: e.message, when: "", ref: "" }]));
+      }
+      setHistoryRows((await Promise.all(jobs)).flat());
     }
     if (name === "receive") {
       const addr = tonAddress || evmAddress || solAddress || rfofAddressFor("12");
@@ -485,15 +567,22 @@ export default function App() {
     const data = Object.fromEntries(new FormData(event.target).entries());
     const chainKey = data.chain;
     const to = data.to.trim();
-    const amount = data.amount.trim();
-    if (!to || !amount) {
+    const amountRaw = data.amount.trim();
+    if (!to || !amountRaw) {
       setAction("Adresse und Betrag angeben.", true);
       return;
     }
     const jobs = {
-      ton: () => sendTon(tonConnectUI, to, amount),
-      evm: () => sendEvm(evmAddress, to, amount),
-      sol: () => sendSol((window.phantom && window.phantom.solana) || window.solana, solAddress, to, amount),
+      rfof: () =>
+        rfofTransfer(
+          sessionAccount() || identity.account,
+          to,
+          Math.floor(Number(amountRaw)),
+          sessionToken()
+        ).then((res) => "OpTransfer verankert in Block " + res.height + " (" + res.hash.slice(0, 16) + "…)"),
+      ton: () => sendTon(tonConnectUI, to, amountRaw),
+      evm: () => sendEvm(evmAddress, to, amountRaw),
+      sol: () => sendSol((window.phantom && window.phantom.solana) || window.solana, solAddress, to, amountRaw),
     };
     if (!jobs[chainKey]) {
       setAction("Kette nicht verbunden.", true);
@@ -508,6 +597,34 @@ export default function App() {
       setAction("Senden fehlgeschlagen: " + (err.message || err), true);
     } finally {
       setSending(false);
+    }
+  }
+
+  async function onSwapQuote(event) {
+    event.preventDefault();
+    const data = Object.fromEntries(new FormData(event.target).entries());
+    const amount = Number(data.amount);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setQuoteOk(false);
+      setQuoteMsg("Betrag angeben.");
+      return;
+    }
+    setQuote(null);
+    setQuoteMsg("Lade Quote …");
+    setQuoteOk(true);
+    try {
+      const res = await fetchSwapQuote(data.from, data.to, amount);
+      setQuoteLabel(data.to.toUpperCase());
+      if (res) {
+        setQuote(res);
+        setQuoteMsg("");
+      } else {
+        setQuoteOk(false);
+        setQuoteMsg("Keine Kurse für diese Paarung verfügbar.");
+      }
+    } catch (err) {
+      setQuoteOk(false);
+      setQuoteMsg("Quote fehlgeschlagen: " + err.message);
     }
   }
 
@@ -938,6 +1055,20 @@ export default function App() {
               )}
             </div>
           ))}
+          <div className="net-row">
+            <span className="net-label">Netzwerke (Test/Main je Kette):</span>
+            {["rfof", "ton", "evm", "sol"].map((key) => (
+              <button
+                type="button"
+                key={key}
+                title="Zwischen Test- und Mainnet dieser Kette umschalten"
+                className={networks[key] === "test" ? "net-btn test" : "net-btn"}
+                onClick={() => toggleNetwork(key)}
+              >
+                {key.toUpperCase()} · {networks[key] === "test" ? "Testnet" : "Mainnet"}
+              </button>
+            ))}
+          </div>
           <div className="target-row">
             {[
               ["balance", "Balance"],
@@ -945,6 +1076,7 @@ export default function App() {
               ["receive", "Empfangen"],
               ["scan", "QR-Scan"],
               ["swap", "Swap"],
+              ["history", "Historie"],
             ].map(([key, label]) => (
               <button
                 className={panel === key ? "target-btn active" : "target-btn"}
@@ -959,7 +1091,7 @@ export default function App() {
           {panel === "balance" && (
             <div className="action-panel">
               <div className="panel-head">
-                <h3>Balance (Mainnet, öffentliche APIs)</h3>
+                <h3>Balance (je Kette im gewählten Netz)</h3>
                 <button className="panel-close" type="button" title="Panel schließen" onClick={() => setPanel("")}>✕</button>
               </div>
               {balanceRows.length === 0 && <div className="block muted">Lade Salden …</div>}
@@ -968,7 +1100,17 @@ export default function App() {
                   {name}: <b>{value || "…"}</b>
                 </div>
               ))}
-              {!tonAddress && !evmAddress && !solAddress && (
+              {tokenRows.length > 0 && (
+                <>
+                  <h3 className="token-head">Token-Balances</h3>
+                  {tokenRows.map(([name, value]) => (
+                    <div className="block" key={name + value}>
+                      {name}: <b>{value}</b>
+                    </div>
+                  ))}
+                </>
+              )}
+              {!tonAddress && !evmAddress && !solAddress && !(sessionAccount() || identity.account) && (
                 <div className="block muted">Keine Chain verbunden — oben verbinden.</div>
               )}
               <button className="refresh-btn" type="button" onClick={() => showPanel("balance")}>Aktualisieren</button>
@@ -983,23 +1125,24 @@ export default function App() {
               <form onSubmit={onSend}>
                 <label>
                   Kette
-                  <select name="chain" defaultValue="ton">
+                  <select name="chain" defaultValue={(sessionAccount() || identity.account) ? "rfof" : "ton"}>
+                    <option value="rfof" disabled={!(sessionAccount() || identity.account)}>RFOF (on-chain OpTransfer)</option>
                     <option value="ton" disabled={!tonAddress}>TON (TonConnect)</option>
                     <option value="evm" disabled={!evmAddress}>EVM (MetaMask)</option>
                     <option value="sol" disabled={!solAddress}>SOL (Phantom)</option>
                   </select>
                 </label>
                 <label>
-                  Empfänger-Adresse
-                  <input name="to" autoComplete="off" placeholder="Adresse einfügen oder QR scannen" />
+                  Empfänger
+                  <input name="to" autoComplete="off" placeholder={"Account-Name oder Adresse einfügen" + (scanText ? " — gescannt: " + scanText : "")} />
                 </label>
                 <label>
                   Betrag
                   <input name="amount" inputMode="decimal" placeholder="z. B. 0.1" />
                 </label>
-                <button type="submit" disabled={sending}>{sending ? "Warte auf Wallet …" : "Transaktion signieren & senden"}</button>
+                <button type="submit" disabled={sending}>{sending ? "Warte auf Bestätigung …" : "Transfer senden"}</button>
               </form>
-              <div className="block muted">RFOF-Transfers folgen mit dem Prototyp-Ledger (OpTransfer).</div>
+              <div className="block muted">RFOF-Transfers verankert die Node als OpTransfer (Kind 3) on-chain; Empfänger ist der Account-Name (Maskierungsname).</div>
             </div>
           )}
           {panel === "receive" && (
@@ -1055,7 +1198,36 @@ export default function App() {
                 <button type="button" onClick={() => openSwap("evm")} disabled={!evmAddress}>ETH → Uniswap</button>
                 <button type="button" onClick={() => openSwap("sol")} disabled={!solAddress}>SOL → Jupiter</button>
               </div>
-              <div className="block muted">Öffnet die DEX in neuem Tab; In-App-Routing folgt.</div>
+              <SwapQuoteForm onSubmit={onSwapQuote} />
+              {quote && (
+                <div className="block">
+                  Quote: <b>{quote.usdValue != null ? "$" + quote.usdValue.toFixed(2) : "…"}</b>
+                  {quote.outAmount ? <> → <b>{quote.outAmount} {quoteLabel}</b></> : null}
+                </div>
+              )}
+              {quoteMsg && <div className={quoteOk ? "result ok" : "result err"}>{quoteMsg}</div>}
+              <div className="block muted">In-App-Quote via CoinGecko-Kurse; Ausführung weiterhin als Deep-Link in die DEX.</div>
+            </div>
+          )}
+          {panel === "history" && (
+            <div className="action-panel">
+              <div className="panel-head">
+                <h3>Transaktionshistorie (je Adresse, gewähltes Netz)</h3>
+                <button className="panel-close" type="button" title="Panel schließen" onClick={() => setPanel("")}>✕</button>
+              </div>
+              {historyRows.length === 0 && <div className="block muted">Lade Historie …</div>}
+              {historyRows.map((row, i) => (
+                <div className={"history-row" + (row.direction === "err" ? " err" : "")} key={row.ref + i}>
+                  <span className={"history-dir " + row.direction}>{row.direction === "in" ? "↓ eingehend" : row.direction === "out" ? "↑ ausgehend" : "· " + row.chain}</span>
+                  <span className="history-main">{row.amount} · {row.chain}</span>
+                  <span className="history-meta">{row.counterparty && row.counterparty !== "—" ? "von/zu " + row.counterparty + " · " : ""}{row.when}</span>
+                  {row.ref && <span className="history-ref">{row.ref}</span>}
+                </div>
+              ))}
+              {!tonAddress && !evmAddress && !solAddress && !(sessionAccount() || identity.account) && (
+                <div className="block muted">Keine Chain verbunden — oben verbinden.</div>
+              )}
+              <button className="refresh-btn" type="button" onClick={() => showPanel("history")}>Aktualisieren</button>
             </div>
           )}
           {scanText && <div className="block">Gescannt: <b>{scanText}</b></div>}
@@ -1252,5 +1424,33 @@ export default function App() {
       </main>
       <footer>RFOF Mining-Blockchain — PoWS-Prototyp (Proof of Work &amp; Stake)</footer>
     </>
+  );
+}
+
+function SwapQuoteForm({ onSubmit }) {
+  return (
+    <form onSubmit={onSubmit} className="quote-form">
+      <label>
+        Von
+        <select name="from" defaultValue="ton">
+          <option value="ton">TON</option>
+          <option value="evm">ETH</option>
+          <option value="sol">SOL</option>
+        </select>
+      </label>
+      <label>
+        Nach
+        <select name="to" defaultValue="evm">
+          <option value="ton">TON</option>
+          <option value="evm">ETH</option>
+          <option value="sol">SOL</option>
+        </select>
+      </label>
+      <label>
+        Betrag
+        <input name="amount" inputMode="decimal" placeholder="z. B. 1" />
+      </label>
+      <button type="submit">Quote berechnen</button>
+    </form>
   );
 }

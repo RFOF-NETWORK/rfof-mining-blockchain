@@ -757,3 +757,92 @@ main {
   margin-left: 6px;
   white-space: nowrap;
 }
+
+.net-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 12px 0 4px;
+}
+
+.net-label {
+  font-size: 0.85rem;
+  color: var(--muted, #7a8291);
+}
+
+.net-btn {
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: transparent;
+  color: inherit;
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.net-btn.test {
+  border-color: #f5a623;
+  color: #f5a623;
+}
+
+.token-head {
+  margin: 14px 0 6px;
+  font-size: 0.95rem;
+}
+
+.history-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  word-break: break-all;
+}
+
+.history-row.err .history-main {
+  color: #e05a5a;
+}
+
+.history-dir {
+  font-size: 0.78rem;
+  color: var(--muted, #7a8291);
+}
+
+.history-dir.in {
+  color: #3ecf8e;
+}
+
+.history-dir.out {
+  color: #e0a55a;
+}
+
+.history-main {
+  font-weight: 600;
+}
+
+.history-meta {
+  font-size: 0.8rem;
+  color: var(--muted, #7a8291);
+}
+
+.history-ref {
+  font-size: 0.72rem;
+  color: var(--muted, #7a8291);
+  font-family: monospace;
+}
+
+.quote-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: end;
+  margin: 12px 0;
+}
+
+.quote-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.85rem;
+}

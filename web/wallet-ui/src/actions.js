@@ -17,11 +17,24 @@ function loadSolanaWeb3() {
   return solanaWeb3Promise;
 }
 
-const EVM_RPC = "https://ethereum-rpc.publicnode.com";
-const SOL_RPC = "https://api.mainnet-beta.solana.com";
+export const NETWORKS = {
+  rfof: { test: "Testnet (RFOF Node)", main: "Mainnet (RFOF Node)" },
+  ton: { test: "https://testnet.tonapi.io", main: "https://tonapi.io" },
+  evm: { test: "https://ethereum-sepolia-rpc.publicnode.com", main: "https://ethereum-rpc.publicnode.com" },
+  sol: { test: "https://api.devnet.solana.com", main: "https://api.mainnet-beta.solana.com" },
+};
 
-async function tonBalance(addr) {
-  const res = await fetch("https://tonapi.io/v2/accounts/" + encodeURIComponent(addr), {
+export const EVM_EXPLORER = {
+  test: "https://eth-sepolia.blockscout.com",
+  main: "https://eth.blockscout.com",
+};
+
+export function networkFor(networks, chainKey) {
+  return (networks && networks[chainKey]) || "main";
+}
+
+async function tonBalance(addr, net = "main") {
+  const res = await fetch(NETWORKS.ton[net] + "/v2/accounts/" + encodeURIComponent(addr), {
     headers: { Accept: "application/json" },
   });
   if (!res.ok) throw new Error("tonapi " + res.status);
@@ -29,8 +42,8 @@ async function tonBalance(addr) {
   return (Number(data.balance) / 1e9).toFixed(4) + " TON";
 }
 
-async function evmBalance(addr) {
-  const res = await fetch(EVM_RPC, {
+async function evmBalance(addr, net = "main") {
+  const res = await fetch(NETWORKS.evm[net], {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_getBalance", params: [addr, "latest"] }),
@@ -41,8 +54,8 @@ async function evmBalance(addr) {
   return (Number(BigInt(data.result)) / 1e18).toFixed(6) + " ETH";
 }
 
-async function solBalance(addr) {
-  const res = await fetch(SOL_RPC, {
+async function solBalance(addr, net = "main") {
+  const res = await fetch(NETWORKS.sol[net], {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getBalance", params: [addr] }),
@@ -53,12 +66,212 @@ async function solBalance(addr) {
   return (data.result.value / 1e9).toFixed(6) + " SOL";
 }
 
-export async function fetchBalances({ ton, evm, sol }) {
+export async function rfofBalance(accountId) {
+  const res = await fetch("/api/balance/" + encodeURIComponent(accountId), {
+    headers: { Accept: "application/json" },
+  });
+  if (!res.ok) throw new Error("Node " + res.status);
+  const data = await res.json();
+  return data.balance + " RFOF";
+}
+
+export async function fetchBalances({ rfof: rfofAccount, ton, evm, sol }, networks) {
   const rows = [];
-  if (ton) rows.push(["TON", tonBalance(ton).catch((e) => "Fehler: " + e.message)]);
-  if (evm) rows.push(["EVM (ETH)", evmBalance(evm).catch((e) => "Fehler: " + e.message)]);
-  if (sol) rows.push(["SOL", solBalance(sol).catch((e) => "Fehler: " + e.message)]);
+  if (rfofAccount) rows.push(["RFOF", rfofBalance(rfofAccount).catch((e) => "Fehler: " + e.message)]);
+  if (ton) rows.push(["TON (" + networkFor(networks, "ton") + ")", tonBalance(ton, networkFor(networks, "ton")).catch((e) => "Fehler: " + e.message)]);
+  if (evm) rows.push(["EVM (ETH, " + networkFor(networks, "evm") + ")", evmBalance(evm, networkFor(networks, "evm")).catch((e) => "Fehler: " + e.message)]);
+  if (sol) rows.push(["SOL (" + networkFor(networks, "sol") + ")", solBalance(sol, networkFor(networks, "sol")).catch((e) => "Fehler: " + e.message)]);
   return Promise.all(rows.map(async ([name, p]) => [name, await p]));
+}
+
+const EVM_TOKENS = [
+  { symbol: "USDT", address: "0xdac17f958d2ee523a2206206994597c13d831ec7", decimals: 6 },
+  { symbol: "USDC", address: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48", decimals: 6 },
+  { symbol: "DAI", address: "0x6b175474e89094c44da98b954eedeac495271d0f", decimals: 18 },
+  { symbol: "WETH", address: "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2", decimals: 18 },
+];
+
+async function evmCall(rpc, to, data) {
+  const res = await fetch(rpc, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to, data }, "latest"] }),
+  });
+  if (!res.ok) throw new Error("RPC " + res.status);
+  const j = await res.json();
+  if (j.error) throw new Error(j.error.message || "RPC-Fehler");
+  return j.result;
+}
+
+function padAddress(addr) {
+  return addr.toLowerCase().replace("0x", "").padStart(64, "0");
+}
+
+export async function fetchEvmTokens(evmAddr, net = "main", customTokens = []) {
+  const rpc = NETWORKS.evm[net];
+  const list = net === "main" ? EVM_TOKENS.concat(customTokens) : customTokens;
+  const rows = await Promise.all(
+    list.map(async (t) => {
+      try {
+        const raw = await evmCall(rpc, t.address, "0x70a08231" + padAddress(evmAddr));
+        const amount = BigInt(raw) / 10n ** BigInt(t.decimals || 18);
+        return t.symbol + ": " + amount.toString();
+      } catch (err) {
+        return t.symbol + ": Fehler (" + (err.message || "?") + ")";
+      }
+    })
+  );
+  return rows.filter((r) => !/: 0$/.test(r));
+}
+
+export async function fetchTonJettons(tonAddr, net = "main") {
+  const res = await fetch(NETWORKS.ton[net] + "/v2/accounts/" + encodeURIComponent(tonAddr) + "/jettons", {
+    headers: { Accept: "application/json" },
+  });
+  if (!res.ok) throw new Error("tonapi " + res.status);
+  const data = await res.json();
+  const rows = (data.jettons || []).map((j) => {
+    const meta = j.jetton || {};
+    const decimals = Number(meta.decimals ?? 9);
+    const amount = Number(j.balance) / 10 ** decimals;
+    const symbol = meta.symbol || meta.name || "Jetton";
+    return symbol + ": " + amount.toFixed(Math.min(decimals, 4));
+  });
+  return rows.filter((r) => !/: 0(\.0+)?$/.test(r));
+}
+
+export async function fetchSolTokens(solAddr, net = "main") {
+  const solanaWeb3 = await loadSolanaWeb3();
+  const res = await fetch(NETWORKS.sol[net], {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "getParsedTokenAccountsByOwner",
+      params: [solAddr, { encoding: "jsonParsed" }],
+    }),
+  });
+  if (!res.ok) throw new Error("RPC " + res.status);
+  const data = await res.json();
+  if (data.error) throw new Error(data.error.message || "RPC-Fehler");
+  const rows = (data.result.value || [])
+    .map((acc) => {
+      const info = acc.account.data.parsed.info;
+      const ta = info.tokenAmount || {};
+      const amount = Number(ta.uiAmountString || 0);
+      return "SPL " + String(info.mint).slice(0, 8) + "…: " + amount.toFixed(4);
+    })
+    .filter((r) => !/: 0(\.0+)?$/.test(r));
+  return rows;
+}
+
+export async function rfofTransfer(accountId, to, amount, token) {
+  const res = await fetch("/api/transfer", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { "X-RFOF-Session": token } : {}),
+    },
+    body: JSON.stringify({ from: accountId, to, amount }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.error || "Transfer fehlgeschlagen (" + res.status + ")");
+  return body;
+}
+
+export async function fetchTonHistory(tonAddr, net = "main") {
+  const res = await fetch(NETWORKS.ton[net] + "/v2/accounts/" + encodeURIComponent(tonAddr) + "/transactions", {
+    headers: { Accept: "application/json" },
+  });
+  if (!res.ok) throw new Error("tonapi " + res.status);
+  const data = await res.json();
+  return (data.transactions || []).slice(0, 15).map((tx) => {
+    const msg = tx.in_msg || {};
+    const outgoing = !msg.source || msg.source === tonAddr;
+    return {
+      chain: "TON (" + net + ")",
+      direction: outgoing && msg.destination ? "out" : "in",
+      counterparty: outgoing ? msg.destination || "—" : msg.source || "—",
+      amount: msg.value ? (Number(msg.value) / 1e9).toFixed(4) + " TON" : "—",
+      when: tx.utime ? new Date(tx.utime * 1000).toLocaleString("de-DE") : "",
+      ref: tx.hash || "",
+    };
+  });
+}
+
+export async function fetchEvmHistory(evmAddr, net = "main") {
+  const res = await fetch(EVM_EXPLORER[net] + "/api/v2/addresses/" + encodeURIComponent(evmAddr) + "/transactions");
+  if (!res.ok) throw new Error("Blockscout " + res.status);
+  const data = await res.json();
+  return (data.items || []).slice(0, 15).map((tx) => {
+    const outgoing = (tx.from && tx.from.hash || "").toLowerCase() === evmAddr.toLowerCase();
+    return {
+      chain: "EVM (" + net + ")",
+      direction: outgoing ? "out" : "in",
+      counterparty: outgoing ? tx.to && tx.to.hash : tx.from && tx.from.hash,
+      amount: tx.value ? (Number(tx.value) / 1e18).toFixed(6) + " ETH" : "—",
+      when: tx.timestamp ? new Date(tx.timestamp).toLocaleString("de-DE") : "",
+      ref: tx.hash || "",
+    };
+  });
+}
+
+export async function fetchSolHistory(solAddr, net = "main") {
+  const res = await fetch(NETWORKS.sol[net], {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "getSignaturesForAddress",
+      params: [solAddr, { limit: 15 }],
+    }),
+  });
+  if (!res.ok) throw new Error("RPC " + res.status);
+  const data = await res.json();
+  if (data.error) throw new Error(data.error.message || "RPC-Fehler");
+  return (data.result || []).map((s) => ({
+    chain: "SOL (" + net + ")",
+    direction: s.err ? "err" : "ok",
+    counterparty: "—",
+    amount: s.err ? "fehlgeschlagen" : "—",
+    when: s.blockTime ? new Date(s.blockTime * 1000).toLocaleString("de-DE") : "",
+    ref: s.signature || "",
+  }));
+}
+
+export async function fetchRfofHistory(accountId) {
+  const res = await fetch("/api/history/" + encodeURIComponent(accountId), {
+    headers: { Accept: "application/json" },
+  });
+  if (!res.ok) throw new Error("Node " + res.status);
+  const data = await res.json();
+  return (data.events || []).map((e) => ({
+    chain: "RFOF",
+    direction: e.direction,
+    counterparty: e.counterparty,
+    amount: e.amount + " RFOF",
+    when: e.timestamp ? new Date(e.timestamp * 1000).toLocaleString("de-DE") : "Block " + e.height,
+    ref: e.blockHash || "",
+  }));
+}
+
+const COINGECKO_IDS = { ton: "the-open-network", evm: "ethereum", sol: "solana" };
+
+export async function fetchSwapQuote(fromKey, toKey, amount) {
+  const keys = [...new Set([fromKey, toKey])].filter((k) => COINGECKO_IDS[k]);
+  if (keys.length < (fromKey === toKey ? 1 : 2)) return null;
+  const ids = keys.map((k) => COINGECKO_IDS[k]).join(",");
+  const res = await fetch("https://api.coingecko.com/api/v3/simple/price?ids=" + ids + "&vs_currencies=usd");
+  if (!res.ok) throw new Error("CoinGecko " + res.status);
+  const prices = await res.json();
+  const usd = (k) => prices[COINGECKO_IDS[k]] && prices[COINGECKO_IDS[k]].usd;
+  const fromUsd = usd(fromKey);
+  const toUsd = usd(toKey);
+  if (!fromUsd || !toUsd) return null;
+  const usdValue = Number(amount) * fromUsd;
+  return { usdValue, outAmount: (usdValue / toUsd).toFixed(6) };
 }
 
 const PRICES_URL =

@@ -55,7 +55,7 @@ liegen als **inhaltadressierbare Cells** (BOC-Format, TON-inspiriert).
   │   ✅ TON             (TonConnect-Modal, Manifest ok)   │
   │   ✅ EVM (ETH)       (eth_requestAccounts, auch       │
   │   ✅ SOL              Phantom-EVM-Provider)            │
-  │   ✅ API & Docs     (14 Endpunkte, direkt ausführbar)  │
+  │   ✅ API & Docs     (16 Endpunkte, direkt ausführbar)  │
   │────────────────────────────────────────────────────────│
   │  Wallet-Aktionen (aktive Buttons)                      │
   │   ✅ Balance      TON via tonapi, ETH/SOL via RPC      │
@@ -69,13 +69,17 @@ liegen als **inhaltadressierbare Cells** (BOC-Format, TON-inspiriert).
   │   ✅ App Center · Home · AI · Gaming Hub · Profil ·   │
   │      Docs (API-Runner + klickbare Endpunkt-Liste)     │
 
-  ┌──────────────────────── ZIEL ⬜ ───────────────────────┐
-  │   ⬜ RFOF-Transfers (OpTransfer im Prototyp-Ledger)     │
-  │   ⬜ In-App-DEX-Routing (statt Deep-Link)               │
-  │   ⬜ Jetton/ERC20/SPL-Token-Balances                    │
-  │   ⬜ Test/Mainnet-Umschaltung je Kette                  │
-  │   ⬜ Transaktionshistorie je Adresse                    │
-  └────────────────────────────────────────────────────────┘
+  │───────────────────────────────────────────────────────┐
+  │  Roadmap (vormals ZIEL) — jetzt live ✅               │
+  │   ✅ RFOF-Transfers — OpTransfer (Kind 3) on-chain,    │
+  │      /api/transfer + /api/history/{id} (16 Endpunkte) │
+  │   ✅ In-App-DEX-Quotes (CoinGecko) + Deep-Link-DEX     │
+  │   ✅ Jetton/ERC-20/SPL-Token-Balances im Balance-Panel │
+  │   ✅ Test/Mainnet-Umschaltung je Kette (RFOF/TON/EVM/  │
+  │      SOL), gespeichert in rfof.networks.v1            │
+  │   ✅ Transaktionshistorie je Adresse (RFOF via Node,   │
+  │      TON via tonapi, EVM via Blockscout, SOL via RPC) │
+  └───────────────────────────────────────────────────────┘
 ```
 
 ### OAuth-Login-Flow (jetzt)
@@ -310,7 +314,7 @@ und Codec-Regeln wie die Go-Node (per Cross-Vektor-Tests abgeglichen):
 - **RBOC**: `Cell`/`encodeCell`/`decodeCell`/`cellHash` — byte-kompatibel zur
   Go-Node (magic `52424f43`, Pre-Order-DFS, Deduplication)
 - **ABI**: [`sdk/abi/rfof-abi.json`](sdk/abi/rfof-abi.json) beschreibt Ops
-  (OpStore=0, OpRent=1, OpRegister=2), Tokenomics (Block-Reward 50,
+  (OpStore=0, OpRent=1, OpRegister=2, OpTransfer=3), Tokenomics (Block-Reward 50,
   Rent 10/Cell/100 Blöcke, Burn 0.5), Account-/Session-Format und alle
   REST-Endpunkte; per Test mit den SDK-Konstanten abgeglichen
 
@@ -404,7 +408,7 @@ Wallet-UI über [tonapi.io](https://tonapi.io).
 
 ## API & Docs (in der App)
 
-Nach dem Login zeigt die Wallet-UI unter **API & Docs** alle 14 Endpunkte der
+Nach dem Login zeigt die Wallet-UI unter **API & Docs** alle 16 Endpunkte der
 Node-API aus der ABI (`sdk/abi/rfof-abi.json`) — mit Beschreibung, Parametern
 und Ausführen-Button direkt in der App. Wer das System nutzt, kann die API
 damit live benutzen, ohne selbst zu codieren. Dieselben Endpunkte sind im SDK
