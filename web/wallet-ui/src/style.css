@@ -177,3 +177,79 @@ footer {
 
 .docs-result.ok { border-color: rgba(74, 222, 128, 0.4); }
 .docs-result.err { border-color: var(--danger); }
+
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.topbar-left,
+.topbar-right {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.topbar button {
+  margin-top: 0;
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 8px 16px;
+  font-size: 13px;
+}
+
+.topbar button:hover { border-color: var(--accent-2); }
+
+.topbar .connect-btn.ton b { color: var(--accent-2); }
+.topbar .connect-btn.web3 b { color: var(--accent); }
+.topbar .connect-btn.solana b { color: #c084fc; }
+
+.topbar .settings-btn.active {
+  border-color: var(--accent-2);
+  color: var(--accent-2);
+}
+
+.topbar .logout-btn {
+  border-color: rgba(248, 113, 113, 0.6);
+  color: var(--danger);
+  background: transparent;
+}
+
+.settings .phrase-block {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.settings h3 {
+  margin: 0 0 10px;
+  font-size: 13.5px;
+  color: var(--accent-2);
+}
+
+.phrase-box {
+  margin: 10px 0 0;
+  background: var(--bg);
+  border: 1px solid rgba(74, 222, 128, 0.4);
+  border-radius: 8px;
+  padding: 12px;
+  font-family: ui-monospace, monospace;
+  font-size: 12.5px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--text);
+}
+
+.gate-link {
+  color: var(--accent-2);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.gate-link:hover { text-decoration: underline; }

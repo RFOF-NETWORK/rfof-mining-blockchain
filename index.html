@@ -536,8 +536,7 @@
               <input id="wallet-password2" type="password" autocomplete="new-password" required minlength="8">
             </label>
             <div class="create-row">
-              <button type="submit" data-words="12">12-Wörter-Phrase erzeugen</button>
-              <button type="submit" data-words="24">24-Wörter-Phrase erzeugen</button>
+              <button type="submit">RFOF-Wallet erzeugen (12 + 24 Wörter)</button>
             </div>
           </form>
         </div>
@@ -605,7 +604,7 @@
       telegram: {
         name: "Telegram",
         botId: "9213316422",
-        botUsername: "",
+        botUsername: "rfof_mining_blockchain_bot",
         authUrl: "https://oauth.telegram.org/auth",
       },
       microsoft: {
@@ -761,7 +760,48 @@
       setTimeout(() => { maskSaveBtn.textContent = "Übernehmen"; }, 2000);
     });
 
-    function showApp(username, isManual) {
+    function deviceKeyFor(accountKey) {
+      if (!accountKey) return "";
+      const name = "rfof.wallet.devicekey." + accountKey;
+      let key = localStorage.getItem(name);
+      if (!key) {
+        key = toHex(crypto.getRandomValues(new Uint8Array(32)));
+        localStorage.setItem(name, key);
+      }
+      return key;
+    }
+
+    async function ensureWallet(password) {
+      walletRecords = loadWalletRecords();
+      const missing = [];
+      if (!walletRecords["12"]) missing.push("12");
+      if (!walletRecords["24"]) missing.push("24");
+      for (const words of missing) {
+        const mnemonic = await generateMnemonic(Number(words));
+        const seed = await mnemonicToSeed(mnemonic);
+        const address = await rfofAddressFrom(seed);
+        const record = await encryptPhrase(password, mnemonic);
+        record.address = address;
+        record.words = Number(words);
+        walletRecords[words] = record;
+      }
+      if (missing.length) saveWalletRecords();
+    }
+
+    function walletUrlWithParams() {
+      const params = new URLSearchParams();
+      params.set("account", maskName || sessionStorage.getItem(SESSION_KEY) || "");
+      const token = sessionStorage.getItem(SESSION_TOKEN);
+      if (token) params.set("session", token);
+      if (walletRecords["12"]) params.set("rfof12", walletRecords["12"].address);
+      if (walletRecords["24"]) params.set("rfof24", walletRecords["24"].address);
+      if (tonAddress) params.set("ton", tonAddress);
+      if (web3Address) params.set("evm", web3Address);
+      if (solAddress) params.set("sol", solAddress);
+      return WALLET_URL + "?" + params.toString();
+    }
+
+    async function showApp(username, isManual, walletPassword) {
       sessionUser.textContent = username;
       maskName = maskFor(username, isManual !== false);
       renderMask();
@@ -769,6 +809,16 @@
       appPanel.classList.remove("hidden");
       restoreWallet(username);
       updateWalletStatus();
+      const accountKey = sessionStorage.getItem(SESSION_KEY) || username;
+      try {
+        await ensureWallet(walletPassword || deviceKeyFor(accountKey));
+        restoreWallet(username);
+        updateWalletStatus();
+        setWallet("RFOF-Wallet bereit (12 + 24 Woerter) - Weiterleitung zur Wallet-UI ...");
+      } catch (err) {
+        setWallet("Wallet-Generierung fehlgeschlagen: " + err.message + " - Weiterleitung trotzdem.", true);
+      }
+      setTimeout(() => { window.location.replace(walletUrlWithParams()); }, 1200);
     }
 
     function showAuth() {
@@ -865,7 +915,7 @@
         sessionStorage.setItem(SESSION_KEY, username);
         sessionStorage.setItem(SESSION_TOKEN, login.token);
         setMode(true);
-        showApp(username);
+        showApp(username, true, password);
         return;
       } catch (err) {
         if (err.status) {
@@ -886,7 +936,7 @@
         setHint("Node nicht erreichbar - Account offchain (nur lokal) gespeichert.", "ok");
         sessionStorage.setItem(SESSION_KEY, username);
         setMode(false);
-        showApp(username);
+        showApp(username, true, password);
         return;
       }
 
@@ -903,7 +953,7 @@
       setHint("Offchain-Login (Node nicht erreichbar).", "ok");
       sessionStorage.setItem(SESSION_KEY, username);
       setMode(false);
-      showApp(username);
+      showApp(username, true, password);
     });
 
     logoutBtn.addEventListener("click", async () => {
@@ -1218,8 +1268,6 @@
 
     walletCreateForm.addEventListener("submit", async (event) => {
       event.preventDefault();
-      const submitter = event.submitter;
-      const words = submitter && submitter.dataset.words === "12" ? "12" : "24";
       const password = walletPassword.value;
       if (password !== walletPassword2.value) {
         setIdentityStatus("Wallet-Passwoerter stimmen nicht ueberein.", "err");
@@ -1231,18 +1279,21 @@
       }
       try {
         walletCreateForm.querySelectorAll("button").forEach((b) => { b.disabled = true; });
-        setIdentityStatus("Erzeuge BIP39-Phrase (" + words + " Woerter, " + (words === "12" ? 128 : 256) + " bit Entropie) ...");
-        const mnemonic = await generateMnemonic(Number(words));
-        const seed = await mnemonicToSeed(mnemonic);
-        const address = await rfofAddressFrom(seed);
-        const record = await encryptPhrase(password, mnemonic);
-        record.address = address;
-        record.words = Number(words);
-        walletRecords[words] = record;
+        setIdentityStatus("Erzeuge RFOF-Wallet (BIP39, 12 + 24 Woerter) ...");
+        for (const words of ["12", "24"]) {
+          if (walletRecords[words]) continue;
+          const mnemonic = await generateMnemonic(Number(words));
+          const seed = await mnemonicToSeed(mnemonic);
+          const address = await rfofAddressFrom(seed);
+          const record = await encryptPhrase(password, mnemonic);
+          record.address = address;
+          record.words = Number(words);
+          walletRecords[words] = record;
+        }
         saveWalletRecords();
         walletEmpty.classList.toggle("hidden", !!walletRecords["12"] && !!walletRecords["24"]);
         walletReady.classList.remove("hidden");
-        setIdentityStatus(words + "-Woerter-Phrase erzeugt. Sie liegt nur AES-256-GCM verschluesselt ab.", "ok");
+        setIdentityStatus("RFOF-Wallet erzeugt (12 + 24 Woerter). Beide liegen nur AES-256-GCM verschluesselt ab.", "ok");
         updateWalletStatus();
       } catch (err) {
         setIdentityStatus("Fehler: " + err.message, "err");
@@ -1279,7 +1330,14 @@
         const hint = document.querySelector('[data-hint="' + words + '"]');
         const box = document.querySelector('[data-box="' + words + '"]');
         try {
-          const mnemonic = await decryptPhrase(input.value, record);
+          let mnemonic;
+          try {
+            mnemonic = await decryptPhrase(input.value, record);
+          } catch (err) {
+            const deviceKey = deviceKeyFor(sessionStorage.getItem(SESSION_KEY) || "");
+            if (!deviceKey) throw err;
+            mnemonic = await decryptPhrase(deviceKey, record);
+          }
           box.textContent = mnemonic;
           box.classList.remove("hidden");
           hint.textContent = "Die Phrase wird in 60 s automatisch ausgeblendet.";
