@@ -1,0 +1,31 @@
+{
+  "name": "@rfof-network/sdk",
+  "version": "0.1.0",
+  "description": "JavaScript SDK for the RFOF Mining-Blockchain: node API client, BIP39 wallet identity, RBOC cells and ABI helpers. Zero runtime dependencies.",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./client": "./src/client.js",
+    "./crypto": "./src/crypto.js",
+    "./wallet": "./src/wallet.js",
+    "./rboc": "./src/rboc.js",
+    "./abi": "./src/abi.js"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "keywords": [
+    "rfof",
+    "blockchain",
+    "sdk",
+    "pow",
+    "storage",
+    "bip39",
+    "rboc"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  }
+}

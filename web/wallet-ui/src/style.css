@@ -125,3 +125,55 @@ footer {
   color: var(--muted);
   font-size: 12px;
 }
+
+.mode {
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 12px;
+}
+
+.mode.on {
+  background: rgba(74, 222, 128, 0.15);
+  color: var(--accent);
+}
+
+.mode.off {
+  background: rgba(56, 189, 248, 0.15);
+  color: var(--accent-2);
+}
+
+.docs-hint {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.docs select {
+  width: 100%;
+  padding: 8px 10px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-family: ui-monospace, monospace;
+  font-size: 13px;
+}
+
+.docs-desc {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.docs-result {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 10px;
+  max-height: 260px;
+  overflow: auto;
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+
+.docs-result.ok { border-color: rgba(74, 222, 128, 0.4); }
+.docs-result.err { border-color: var(--danger); }

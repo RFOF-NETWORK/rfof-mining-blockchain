@@ -14,6 +14,8 @@ liegen als **inhaltadressierbare Cells** (BOC-Format, TON-inspiriert).
 | `contracts/` | Tact + FunC | `StorageCell`-Contract für die TON-Sidechain (`store`, `rent`, `prove`) |
 | `web/static/` | HTML/CSS/JS | Wallet-UI, direkt vom Node ausgeliefert |
 | `web/wallet-ui/` | React + Vite | Wallet-UI als React-App |
+| `sdk/js/` | JavaScript | Offizielles SDK (`@rfof-network/sdk`): API-Client, BIP39-Wallet, RBOC-Cells, ABI-Helfer |
+| `sdk/abi/` | JSON | Maschinenlesbare ABI (`rfof-abi.json`): Ops, Cell-Format, Tokenomics, Contract-Messages, API-Endpunkte |
 | `crates/rfof-core/` | Rust | Kernprimitive (Cells, BOC, PoWS-Score, Emission) als Bibliothek |
 | `docs/` | Roff/Markdown | Konzept (`konzept.md`) und Man-Page (`rfof-node.1`) |
 
@@ -142,6 +144,30 @@ sich **zwei RFOF-Adressen**:
   SOL-Adressen kommen von den verbundenen Wallets (TON Connect, MetaMask,
   Phantom) und werden daneben angezeigt
 
+## RFOF-SDK und ABI
+
+Schlüsselfertige Entwickler-Infrastruktur: das SDK [`sdk/js/`](sdk/js/README.md)
+ist eine npm-fähige, abhängigkeitsfreie Bibliothek mit denselben Kryptografie-
+und Codec-Regeln wie die Go-Node (per Cross-Vektor-Tests abgeglichen):
+
+- **Wallet**: BIP39 12/24 Wörter, PBKDF2-HMAC-SHA512 → HKDF-SHA256,
+  `rfof1`-Adresse, Phrase at-rest AES-256-GCM (PBKDF2-SHA256, 210k Iterationen)
+- **Client**: register/login/me/blocks/balance/mine/stake + Storage-Contract
+  (`storageStore`, `storageRent`, `storageProve`, `storageList`) mit
+  `X-RFOF-Session`-Header und `RfofApiError`
+- **RBOC**: `Cell`/`encodeCell`/`decodeCell`/`cellHash` — byte-kompatibel zur
+  Go-Node (magic `52424f43`, Pre-Order-DFS, Deduplication)
+- **ABI**: [`sdk/abi/rfof-abi.json`](sdk/abi/rfof-abi.json) beschreibt Ops
+  (OpStore=0, OpRent=1, OpRegister=2), Tokenomics (Block-Reward 50,
+  Rent 10/Cell/100 Blöcke, Burn 0.5), Account-/Session-Format und alle
+  REST-Endpunkte; per Test mit den SDK-Konstanten abgeglichen
+
+```bash
+cd sdk/js
+npm install
+npm test
+```
+
 ## Simulation (Python)
 
 ```bash
@@ -180,6 +206,33 @@ sinkender Anteil.
 | 20 | Argon2id (alternativer KDF) | Passwort-Hashing-Option | Node + Client | geplant |
 | 21 | BLAKE3 | optionales Cell-Hashing | `crates/rfof-core` | geplant |
 | 22 | CRC32C in BOC-Container | Cell-Integrität | `node/cell` | geplant |
+| 23 | HMAC-SHA256 (konstantzeit-Verify) | Nachrichten-Authentizität off-chain | SDK (`sdk/js`) + Client | implementiert |
+| 24 | SHA-512 | Hashing off-chain | SDK (`sdk/js`) | implementiert |
+| 25 | ECDSA P-256 (SHA-256) | Signaturen off-chain (Messages, Auth) | SDK (`sdk/js`) | implementiert |
+| 26 | RSA-OAEP-3072 (SHA-256) | Asymmetrische Verschlüsselung | SDK (`sdk/js`) | implementiert |
+| 27 | ECDH P-256 + HKDF + AES-256-GCM (Sealed Box) | Hybrid-Verschlüsselung ohne Vorab-Secret | SDK (`sdk/js`) | implementiert |
+
+## API & Docs (in der App)
+
+Nach dem Login zeigt die Wallet-UI unter **API & Docs** alle 14 Endpunkte der
+Node-API aus der ABI (`sdk/abi/rfof-abi.json`) — mit Beschreibung, Parametern
+und Ausführen-Button direkt in der App. Wer das System nutzt, kann die API
+damit live benutzen, ohne selbst zu codieren. Dieselben Endpunkte sind im SDK
+als Methoden vorhanden (`client.storageStore(...)` usw.).
+
+## Serverless + Serverfull parallel
+
+Die Plattform läuft doppelt:
+
+- **Serverfull (on-chain)**: Go-Node liefert REST-API, Blocks, Storage-Contract,
+  Accounts on-chain in der eigenen Cloud (TLS 1.3).
+- **Serverless (offchain)**: läuft alles clientseitig im Browser — BIP39-Wallet,
+  AES-256-GCM-Phrase-Vault, RBOC-Cells, Signatur- und Verschlüsselungsprimitive
+  (SDK/WebCrypto) sowie der Offchain-Auth-Fallback über localStorage.
+
+Die Wallet-UI zeigt oben den aktiven Modus als Badge an. Fällt die Node aus,
+schaltet die App automatisch auf Serverless um und bleibt live — Wallet,
+Docs und Kryptografie funktionieren ohne Server weiter.
 
 ## React-Wallet
 

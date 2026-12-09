@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { chainInfo, blocks, cells, storeCell, rentCell, proveCell } from "./api.js";
+import { chainInfo, blocks, cells, storeCell, rentCell, proveCell, api } from "./api.js";
+import abi from "../../../sdk/abi/rfof-abi.json";
 
 export default function App() {
   const identity = useMemo(() => {
@@ -18,6 +19,10 @@ export default function App() {
   const [storedCells, setStoredCells] = useState([]);
   const [message, setMessage] = useState("");
   const [ok, setOk] = useState(true);
+  const [docsEndpoint, setDocsEndpoint] = useState(abi.api.endpoints[0].name);
+  const [docsValues, setDocsValues] = useState({});
+  const [docsResult, setDocsResult] = useState("");
+  const [docsOk, setDocsOk] = useState(true);
 
   const refresh = useCallback(async () => {
     try {
@@ -66,6 +71,32 @@ export default function App() {
     run(() => proveCell(data.address.trim(), data.seed.trim()), null);
   }
 
+  const docsEp = abi.api.endpoints.find((e) => e.name === docsEndpoint);
+
+  async function executeEndpoint(event) {
+    event.preventDefault();
+    let path = docsEp.path.replace(/\{(\w+)\}/g, (_, k) => encodeURIComponent(docsValues[k] || ""));
+    const body = {};
+    for (const p of docsEp.params) {
+      if (p.in !== "body") continue;
+      const v = docsValues[p.name];
+      if (v === undefined || v === "") continue;
+      body[p.name] = p.type === "number" ? Number(v) : v;
+    }
+    try {
+      const res = await api(path, {
+        method: docsEp.method,
+        body: docsEp.method === "POST" ? JSON.stringify(body) : undefined,
+      });
+      setDocsOk(true);
+      setDocsResult(JSON.stringify(res, null, 2));
+      refresh();
+    } catch (err) {
+      setDocsOk(false);
+      setDocsResult(err.message);
+    }
+  }
+
   return (
     <>
       <header>
@@ -73,6 +104,10 @@ export default function App() {
           RFOF <span>PoWS</span> Wallet
         </h1>
         <div className="chaininfo">
+          <span className={ok ? "mode on" : "mode off"}>
+            {ok ? "Serverfull (on-chain)" : "Serverless (offchain)"}
+          </span>
+          {" · "}
           {info
             ? `height ${info.height} · difficulty ${info.difficulty} · cells ${info.cells} · fund ${info.ecosystemFund} RFOF · burned ${info.burned} RFOF`
             : "verbinde mit Node …"}
@@ -172,6 +207,48 @@ export default function App() {
               Block {c.expiry}
             </div>
           ))}
+        </section>
+
+        <section className="card docs">
+          <h2>API &amp; Docs</h2>
+          <p className="docs-hint">
+            Alle {abi.api.endpoints.length} Endpunkte der Node-API (ABI v{abi.version}) —
+            direkt hier ausführen, ohne selbst zu codieren. Spezifikation:
+            <code> sdk/abi/rfof-abi.json</code>
+          </p>
+          <select
+            value={docsEndpoint}
+            onChange={(e) => {
+              setDocsEndpoint(e.target.value);
+              setDocsValues({});
+              setDocsResult("");
+            }}
+          >
+            {abi.api.endpoints.map((e) => (
+              <option key={e.name} value={e.name}>
+                {e.method} {e.path}
+              </option>
+            ))}
+          </select>
+          <p className="docs-desc">{docsEp.description}</p>
+          <form onSubmit={executeEndpoint}>
+            {docsEp.params.map((p) => (
+              <label key={p.name}>
+                {p.name}
+                {p.in === "body" && p.format === "base64" ? " (base64)" : ""}
+                <input
+                  value={docsValues[p.name] || ""}
+                  onChange={(e) => setDocsValues({ ...docsValues, [p.name]: e.target.value })}
+                  required={p.in === "path"}
+                />
+              </label>
+            ))}
+            {docsEp.auth && (
+              <p className="docs-desc">Benötigt X-RFOF-Session (zuerst einloggen).</p>
+            )}
+            <button type="submit">{docsEp.method === "GET" ? "Abfragen" : "Ausführen"}</button>
+          </form>
+          {docsResult && <pre className={docsOk ? "docs-result ok" : "docs-result err"}>{docsResult}</pre>}
         </section>
 
         <section className="card">
