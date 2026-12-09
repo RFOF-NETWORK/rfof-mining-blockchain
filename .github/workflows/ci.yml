@@ -12,7 +12,14 @@ jobs:
   go:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        shell: bash
+        run: |
+          git clone -q --depth 1 "https://github.com/${{ github.repository }}.git" .
+          if [ -n "${{ github.event.pull_request.number }}" ]; then
+            git fetch -q --depth 1 origin "refs/pull/${{ github.event.pull_request.number }}/head"
+            git checkout -q FETCH_HEAD
+          fi
       - uses: actions/setup-go@v5
         with:
           go-version-file: node/go.mod
@@ -26,7 +33,14 @@ jobs:
   sdk:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        shell: bash
+        run: |
+          git clone -q --depth 1 "https://github.com/${{ github.repository }}.git" .
+          if [ -n "${{ github.event.pull_request.number }}" ]; then
+            git fetch -q --depth 1 origin "refs/pull/${{ github.event.pull_request.number }}/head"
+            git checkout -q FETCH_HEAD
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -37,7 +51,14 @@ jobs:
   wallet-ui:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        shell: bash
+        run: |
+          git clone -q --depth 1 "https://github.com/${{ github.repository }}.git" .
+          if [ -n "${{ github.event.pull_request.number }}" ]; then
+            git fetch -q --depth 1 origin "refs/pull/${{ github.event.pull_request.number }}/head"
+            git checkout -q FETCH_HEAD
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version: 20
