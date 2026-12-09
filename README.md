@@ -36,7 +36,7 @@ liegen als **inhaltadressierbare Cells** (BOC-Format, TON-inspiriert).
 ```
   ┌─────────────────────── JETZT ✅ ───────────────────────┐
   │  Topbar                                                │
-  │  [TON Connect] [Web3/MetaMask] [Solana/Phantom]        │
+  │  [TON Connect] [Web3 Connect ▾ EVM | SOL]             │
   │  [⚙ Einstellungen]                    [Abmelden]       │
   │────────────────────────────────────────────────────────│
   │  Balance-Hero (zentriert oben, alle Tabs)              │

@@ -164,6 +164,7 @@ export default function App() {
   const [quoteMsg, setQuoteMsg] = useState("");
   const [quoteOk, setQuoteOk] = useState(true);
   const [quoteLabel, setQuoteLabel] = useState("");
+  const [web3Open, setWeb3Open] = useState(false);
   const networksRef = useRef(networks);
   const sessionsRef = useRef(sessions);
   const videoRef = useRef(null);
@@ -833,27 +834,57 @@ export default function App() {
             <button
               className={tonAddress ? "connect-btn ton connected" : "connect-btn ton"}
               type="button"
-              title={tonAddress ? "Klicken zum Trennen" : "TON-Wallet verbinden"}
+              title={tonAddress ? "TON verbunden — klicken zum Trennen" : "TON-Wallet per TonConnect verbinden"}
               onClick={() => (tonAddress ? disconnectTon() : connectTon())}
             >
-              <b>TON</b>&nbsp;{tonAddress ? "✓ " + short(tonAddress) : "Connect"}
+              <b>TON Connect</b>&nbsp;{tonAddress ? "✓ " + short(tonAddress) : ""}
             </button>
-            <button
-              className={evmAddress ? "connect-btn web3 connected" : "connect-btn web3"}
-              type="button"
-              title={evmAddress ? "Klicken zum Trennen" : "EVM-Wallet verbinden (MetaMask oder Phantom)"}
-              onClick={() => (evmAddress ? disconnectEvm() : connectWeb3())}
-            >
-              <b>Web3</b>&nbsp;{evmAddress ? "✓ " + short(evmAddress) : "/ MetaMask"}
+            <div className="web3-wrap">
+              <button
+                className={evmAddress || solAddress ? "connect-btn web3 connected" : "connect-btn web3"}
+                type="button"
+                title={evmAddress || solAddress ? "Web3 verbunden — Wallets verwalten" : "EVM- und Solana-Wallets verbinden (MetaMask, Phantom)"}
+                onClick={() => setWeb3Open(!web3Open)}
+              >
+                <b>Web3 Connect</b>&nbsp;{
+                  evmAddress && solAddress
+                    ? "✓ " + short(evmAddress) + " · " + short(solAddress)
+                    : evmAddress
+                      ? "✓ " + short(evmAddress)
+                      : solAddress
+                        ? "✓ " + short(solAddress)
+                        : ""
+                }
+                <span className={"web3-caret" + (web3Open ? " open" : "")}>▾</span>
             </button>
-            <button
-              className={solAddress ? "connect-btn solana connected" : "connect-btn solana"}
-              type="button"
-              title={solAddress ? "Klicken zum Trennen" : "Solana-Wallet verbinden (Phantom)"}
-              onClick={() => (solAddress ? disconnectSol() : connectSol())}
-            >
-              <b>Solana</b>&nbsp;{solAddress ? "✓ " + short(solAddress) : "/ Phantom"}
-            </button>
+              {web3Open && (
+                <div className="web3-menu">
+                  <div className="web3-menu-row">
+                    <span className="web3-menu-name">EVM (ETH) — MetaMask / Phantom</span>
+                    {evmAddress ? (
+                      <>
+                        <span className="web3-menu-addr" title={evmAddress}>{evmAddress}</span>
+                        <button type="button" className="web3-menu-btn" onClick={() => { disconnectEvm(); }}>Trennen</button>
+                      </>
+                    ) : (
+                      <button type="button" className="web3-menu-btn primary" onClick={() => { connectWeb3(); setWeb3Open(false); }}>Verbinden</button>
+                    )}
+                  </div>
+                  <div className="web3-menu-row">
+                    <span className="web3-menu-name">SOL — Phantom</span>
+                    {solAddress ? (
+                      <>
+                        <span className="web3-menu-addr" title={solAddress}>{solAddress}</span>
+                        <button type="button" className="web3-menu-btn" onClick={() => { disconnectSol(); }}>Trennen</button>
+                      </>
+                    ) : (
+                      <button type="button" className="web3-menu-btn primary" onClick={() => { connectSol(); setWeb3Open(false); }}>Verbinden</button>
+                    )}
+                  </div>
+                  <div className="web3-menu-hint">SOL-Wallets (Phantom) sind unter Web3 Connect; TON-Wallets unter TON Connect.</div>
+                </div>
+              )}
+            </div>
           </div>
           <div className="topbar-right">
             <button
@@ -883,7 +914,9 @@ export default function App() {
       </header>
       <main>
         <section className="card balance-hero">
-          <div className="balance-label">Gesamtbalance (USD · Mainnet)</div>
+          <div className="balance-label">
+            Gesamtbalance (USD · {Object.values(networks).some((n) => n === "test") ? "Testnet aktiv" : "Mainnet"})
+          </div>
           <div className="balance-total">
             {!tonAddress && !evmAddress && !solAddress
               ? "0.000"
@@ -1134,7 +1167,7 @@ export default function App() {
                 </label>
                 <label>
                   Empfänger
-                  <input name="to" autoComplete="off" placeholder={"Account-Name oder Adresse einfügen" + (scanText ? " — gescannt: " + scanText : "")} />
+                  <input name="to" autoComplete="off" defaultValue={scanText} placeholder="Account-Name oder Adresse einfügen oder per QR scannen" />
                 </label>
                 <label>
                   Betrag
