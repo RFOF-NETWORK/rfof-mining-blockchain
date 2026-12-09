@@ -468,6 +468,7 @@
         <button class="oauth-btn telegram" type="button" data-oauth="telegram"><b>Telegram</b>&nbsp;Login</button>
         <button class="oauth-btn microsoft" type="button" data-oauth="microsoft"><b>Microsoft</b>&nbsp;Login</button>
       </div>
+      <div id="telegram-widget-slot" style="display:none;text-align:center;margin-top:8px;"></div>
       <p class="oauth-note">
         Social-Login öffnet den Konto-Auswahl-Popup des jeweiligen Anbieters
         (Google/GitHub/Telegram/Microsoft). Die Client-IDs werden in
@@ -602,6 +603,7 @@
       telegram: {
         name: "Telegram",
         botId: "9213316422",
+        botUsername: "",
         authUrl: "https://oauth.telegram.org/auth",
       },
       microsoft: {
@@ -1297,8 +1299,16 @@
     function startOAuth(provider) {
       const cfg = OAUTH_CONFIG[provider];
       if (!cfg) return;
-      if (provider === "telegram" ? !cfg.botId : !cfg.clientId) {
-        setHint(cfg.name + "-Login: erst die Client-ID bzw. Bot-ID in index.html (OAUTH_CONFIG) hinterlegen.", "err");
+      if (provider === "telegram") {
+        if (cfg.botUsername) {
+          showTelegramWidget();
+          return;
+        }
+        setHint("Telegram-Login: der URL-Flow ist veraltet - bitte den Bot-Username in OAUTH_CONFIG (telegram.botUsername) hinterlegen, dann erscheint hier das offizielle Telegram-Login-Widget.", "err");
+        return;
+      }
+      if (!cfg.clientId) {
+        setHint(cfg.name + "-Login: erst die Client-ID in index.html (OAUTH_CONFIG) hinterlegen.", "err");
         return;
       }
       const popup = window.open("about:blank", "rfof-oauth", "popup,width=480,height=640");
@@ -1310,24 +1320,16 @@
       const state = provider + "." + b64urlEncode(crypto.getRandomValues(new Uint8Array(16)));
       const pkce = { state };
       url.searchParams.set("state", state);
-      if (provider === "telegram") {
-        url.searchParams.set("bot_id", cfg.botId);
-        url.searchParams.set("origin", window.location.origin);
-        url.searchParams.set("request_access", "write");
-      } else {
-        url.searchParams.set("client_id", cfg.clientId);
-        url.searchParams.set("redirect_uri", OAUTH_REDIRECT);
-        url.searchParams.set("scope", cfg.scope);
-      }
+      url.searchParams.set("client_id", cfg.clientId);
+      url.searchParams.set("redirect_uri", OAUTH_REDIRECT);
+      url.searchParams.set("scope", cfg.scope);
       if (provider === "google" || provider === "microsoft") {
         url.searchParams.set("response_type", "code");
         url.searchParams.set("prompt", "select_account");
         pkce.flow = "pkce";
-      } else if (provider === "github") {
+      } else {
         url.searchParams.set("response_type", "code");
         pkce.flow = "backend";
-      } else if (provider === "telegram") {
-        pkce.flow = "telegram";
       }
       sessionStorage.setItem(OAUTH_STATE_KEY + provider, JSON.stringify(pkce));
       if (pkce.flow === "pkce") {
@@ -1343,6 +1345,28 @@
       }
       popup.location.replace(url.toString());
       setHint(cfg.name + "-Login geöffnet - Account im Popup auswählen ...");
+    }
+
+    window.onTelegramAuth = async (user) => {
+      await loginWithOAuth("telegram", user);
+    };
+
+    function showTelegramWidget() {
+      const cfg = OAUTH_CONFIG.telegram;
+      const slot = document.getElementById("telegram-widget-slot");
+      if (!slot || slot.dataset.loaded) return;
+      slot.dataset.loaded = "1";
+      slot.style.display = "block";
+      const script = document.createElement("script");
+      script.src = "https://telegram.org/js/telegram-widget.js?22";
+      script.async = true;
+      script.setAttribute("data-telegram-login", cfg.botUsername);
+      script.setAttribute("data-size", "large");
+      script.setAttribute("data-radius", "8");
+      script.setAttribute("data-onauth", "onTelegramAuth(user)");
+      script.setAttribute("data-request-access", "write");
+      slot.appendChild(script);
+      setHint("Telegram: im Widget unter den Buttons den Account bestätigen.", "ok");
     }
 
     async function exchangePkce(provider, code) {
