@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { chainInfo, blocks, cells, storeCell, rentCell, proveCell, api } from "./api.js";
-import { sessionAccount, sessionToken, clearSession, deviceKey, loadWalletRecords, decryptPhrase } from "./identity.js";
+import { sessionAccount, sessionToken, clearSession, deviceKey, loadWalletRecords, saveWalletRecords, decryptPhrase } from "./identity.js";
+import { generateMnemonic, mnemonicToSeed, deriveRfofAddress, encryptPhrase } from "../../../sdk/js/src/crypto.js";
 import abi from "../../../sdk/abi/rfof-abi.json";
 
 let tonConnectUI = null;
@@ -44,7 +45,7 @@ export default function App() {
   const [solAddress, setSolAddress] = useState(identity.sol);
   const [walletMsg, setWalletMsg] = useState("");
   const [walletOk, setWalletOk] = useState(true);
-  const [records] = useState(() => loadWalletRecords());
+  const [records, setRecords] = useState(() => loadWalletRecords());
   const [phrase, setPhrase] = useState({ "12": "", "24": "" });
   const phraseTimers = useRef({});
 
@@ -201,6 +202,41 @@ export default function App() {
     window.location.href = "../../index.html";
   }
 
+  async function createPhrases(event) {
+    event.preventDefault();
+    const data = Object.fromEntries(new FormData(event.target).entries());
+    if (data.password !== data.password2) {
+      setWalletOk(false);
+      setWalletMsg("Wallet-Passwörter stimmen nicht überein.");
+      return;
+    }
+    if (data.password.length < 8) {
+      setWalletOk(false);
+      setWalletMsg("Wallet-Passwort: mindestens 8 Zeichen.");
+      return;
+    }
+    try {
+      const next = { ...records };
+      for (const words of ["12", "24"]) {
+        if (next[words]) continue;
+        const mnemonic = await generateMnemonic(Number(words));
+        const seed = await mnemonicToSeed(mnemonic);
+        const address = await deriveRfofAddress(seed);
+        const record = await encryptPhrase(data.password, mnemonic);
+        record.address = address;
+        record.words = Number(words);
+        next[words] = record;
+      }
+      saveWalletRecords(next);
+      setRecords(next);
+      setWalletOk(true);
+      setWalletMsg("RFOF-Wallet erzeugt (12 + 24 Wörter). Beide liegen nur AES-256-GCM verschlüsselt ab.");
+    } catch (err) {
+      setWalletOk(false);
+      setWalletMsg("Fehler: " + err.message);
+    }
+  }
+
   function showPhrase(words, mnemonic) {
     setPhrase((prev) => ({ ...prev, [words]: mnemonic }));
     if (phraseTimers.current[words]) clearTimeout(phraseTimers.current[words]);
@@ -328,7 +364,23 @@ export default function App() {
             <div className="block">
               SOL: <b>{solAddress || "nicht verbunden"}</b>
             </div>
-            {["12", "24"].map((words) => (
+            {(!records["12"] || !records["24"]) && (
+              <div className="phrase-block">
+                <h3>RFOF-Wallet erzeugen</h3>
+                <form onSubmit={createPhrases}>
+                  <label>
+                    Wallet-Passwort (verschlüsselt die Phrasen)
+                    <input name="password" type="password" autoComplete="new-password" minLength={8} required />
+                  </label>
+                  <label>
+                    Wallet-Passwort wiederholen
+                    <input name="password2" type="password" autoComplete="new-password" minLength={8} required />
+                  </label>
+                  <button type="submit">RFOF-Wallet erzeugen (12 + 24 Wörter)</button>
+                </form>
+              </div>
+            )}
+            {["12", "24"].filter((words) => records[words]).map((words) => (
               <div className="phrase-block" key={words}>
                 <h3>
                   {words}-Wörter-Phrase (RFOF-Adresse {words === "12" ? "1" : "2"})

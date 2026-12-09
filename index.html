@@ -536,8 +536,7 @@
               <input id="wallet-password2" type="password" autocomplete="new-password" required minlength="8">
             </label>
             <div class="create-row">
-              <button type="submit" data-words="12">12-Wörter-Phrase erzeugen</button>
-              <button type="submit" data-words="24">24-Wörter-Phrase erzeugen</button>
+              <button type="submit">RFOF-Wallet erzeugen (12 + 24 Wörter)</button>
             </div>
           </form>
         </div>
@@ -1269,8 +1268,6 @@
 
     walletCreateForm.addEventListener("submit", async (event) => {
       event.preventDefault();
-      const submitter = event.submitter;
-      const words = submitter && submitter.dataset.words === "12" ? "12" : "24";
       const password = walletPassword.value;
       if (password !== walletPassword2.value) {
         setIdentityStatus("Wallet-Passwoerter stimmen nicht ueberein.", "err");
@@ -1282,18 +1279,21 @@
       }
       try {
         walletCreateForm.querySelectorAll("button").forEach((b) => { b.disabled = true; });
-        setIdentityStatus("Erzeuge BIP39-Phrase (" + words + " Woerter, " + (words === "12" ? 128 : 256) + " bit Entropie) ...");
-        const mnemonic = await generateMnemonic(Number(words));
-        const seed = await mnemonicToSeed(mnemonic);
-        const address = await rfofAddressFrom(seed);
-        const record = await encryptPhrase(password, mnemonic);
-        record.address = address;
-        record.words = Number(words);
-        walletRecords[words] = record;
+        setIdentityStatus("Erzeuge RFOF-Wallet (BIP39, 12 + 24 Woerter) ...");
+        for (const words of ["12", "24"]) {
+          if (walletRecords[words]) continue;
+          const mnemonic = await generateMnemonic(Number(words));
+          const seed = await mnemonicToSeed(mnemonic);
+          const address = await rfofAddressFrom(seed);
+          const record = await encryptPhrase(password, mnemonic);
+          record.address = address;
+          record.words = Number(words);
+          walletRecords[words] = record;
+        }
         saveWalletRecords();
         walletEmpty.classList.toggle("hidden", !!walletRecords["12"] && !!walletRecords["24"]);
         walletReady.classList.remove("hidden");
-        setIdentityStatus(words + "-Woerter-Phrase erzeugt. Sie liegt nur AES-256-GCM verschluesselt ab.", "ok");
+        setIdentityStatus("RFOF-Wallet erzeugt (12 + 24 Woerter). Beide liegen nur AES-256-GCM verschluesselt ab.", "ok");
         updateWalletStatus();
       } catch (err) {
         setIdentityStatus("Fehler: " + err.message, "err");

@@ -31,6 +31,13 @@ export function loadWalletRecords() {
   }
 }
 
+export function saveWalletRecords(records) {
+  const payload = {};
+  if (records["12"]) payload["12"] = records["12"];
+  if (records["24"]) payload["24"] = records["24"];
+  localStorage.setItem(WALLET_STORE + "." + sessionAccount(), JSON.stringify(payload));
+}
+
 function fromB64(text) {
   return Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 }
