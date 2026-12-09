@@ -45,7 +45,8 @@
       }
       var status = document.getElementById("status");
       if (code || user) {
-        status.textContent = "Login-Daten uebergeben - dieses Fenster kann geschlossen werden.";
+        status.textContent = "Login-Daten uebergeben - dieses Fenster schliesst sich automatisch ...";
+        setTimeout(function () { window.close(); }, 600);
       } else {
         status.textContent = "Keine Autorisierung erhalten" + (error ? ": " + error : "") + ". Fenster kann geschlossen werden.";
       }

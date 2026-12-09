@@ -1447,6 +1447,7 @@
         if (stored.flow === "pkce" && code) {
           const profile = await exchangePkce(provider, code);
           await loginWithOAuth(provider, profile);
+          window.focus();
           return;
         }
         if (stored.flow === "telegram" && user) {
