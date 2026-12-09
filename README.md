@@ -113,11 +113,17 @@ Konfiguration in `index.html` unter `OAUTH_CONFIG`:
 
 Ohne hinterlegte Client-ID zeigt der Button einen klaren Hinweis. Die Flows:
 
-- **Google & Microsoft (echter Login, serverless)**: Authorization Code Flow
-  mit **PKCE** — kein Client-Secret nötig. Der Code wird direkt im Browser
-  gegen den Token-Endpunkt des Anbieters getauscht, das `id_token` (JWT)
-  geparst und der Account offchain angelegt (Maskierungsname `anonym-…`,
-  editierbar). Funktioniert auch ohne Node.
+- **Google (echter Login, serverless)**: Google Identity Services (GIS) —
+  das offizielle Google-Widget rendert ein signiertes JWT (`credential`).
+  Kein Code-Austausch, kein Client-Secret nötig. Das JWT wird clientseitig
+  verifiziert (RS256-Signatur gegen die Google-JWKS, Prüfung von `aud`,
+  `iss`, `exp`) und der Account offchain angelegt (Maskierungsname
+  `anonym-…`, editierbar). Voraussetzung: die JavaScript-Origin
+  `https://rfof-network.github.io` muss im Google-Client hinterlegt sein.
+- **Microsoft (echter Login, serverless)**: Authorization Code Flow mit
+  **PKCE** — kein Client-Secret nötig. Der Code wird direkt im Browser
+  gegen den Token-Endpunkt getauscht, das `id_token` (JWT) geparst und der
+  Account offchain angelegt. Funktioniert auch ohne Node.
 - **Telegram (echter Login)**: `oauth.telegram.org`-Flow mit `bot_id`;
   die Rückgabe kommt als Base64-Hash `tg_auth_result` und wird im Callback
   geparst. Vorher per @BotFather `/setdomain` die Domain freischalten.
