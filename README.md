@@ -36,8 +36,18 @@ liegen als **inhaltadressierbare Cells** (BOC-Format, TON-inspiriert).
 ```
   ┌─────────────────────── JETZT ✅ ───────────────────────┐
   │  Topbar                                                │
-  │  [TON Connect] [Web3/MetaMask] [Solana/Phantom]        │
+  │  [TON Connect] [Web3 Connect ▾ EVM | SOL]             │
   │  [⚙ Einstellungen]                    [Abmelden]       │
+  │────────────────────────────────────────────────────────│
+  │  Balance-Hero (zentriert oben, alle Tabs)              │
+  │   ✅ Gesamt in $ (CoinGecko-Kurse) + je Kette 0.000    │
+  │────────────────────────────────────────────────────────│
+  │  Sessions (wie in Tonkeeper, in den Einstellungen)     │
+  │   ✅ entsteht erst durch Connect/Login                 │
+  │   ✅ an/aus-Schalter (an = Freigabe in der Wallet)     │
+  │   ✅ "+" speichert, Auto-Wiederherstellung beim Login  │
+  │   ✅ Zeitstempel, ⏱ Stoppuhr, Hash, IP je Balken      │
+  │   ✅ Session-Token nur via sessionStorage, nie in URLs │
   │────────────────────────────────────────────────────────│
   │  Wallet-Adressen                                       │
   │   ✅ RFOF (12 W)  rfof1q…   (BIP39, Settings-reveal)   │
@@ -45,7 +55,7 @@ liegen als **inhaltadressierbare Cells** (BOC-Format, TON-inspiriert).
   │   ✅ TON             (TonConnect-Modal, Manifest ok)   │
   │   ✅ EVM (ETH)       (eth_requestAccounts, auch       │
   │   ✅ SOL              Phantom-EVM-Provider)            │
-  │   ✅ API & Docs     (14 Endpunkte, direkt ausführbar)  │
+  │   ✅ API & Docs     (16 Endpunkte, direkt ausführbar)  │
   │────────────────────────────────────────────────────────│
   │  Wallet-Aktionen (aktive Buttons)                      │
   │   ✅ Balance      TON via tonapi, ETH/SOL via RPC      │
@@ -54,14 +64,23 @@ liegen als **inhaltadressierbare Cells** (BOC-Format, TON-inspiriert).
   │   ✅ QR-Scan      Kamera-Scan (jsQR)                   │
   │   ✅ Swap         DEX-Deep-Links (STON.fi/Uniswap/Jup) │
   └────────────────────────────────────────────────────────┘
+  │────────────────────────────────────────────────────────│
+  │  Mini-App-Bottom-Nav (Telegram-Stil, 5 Tabs)          │
+  │   ✅ App Center · Home · AI · Gaming Hub · Docs        │
+  │      (API-Runner + klickbare Endpunkt-Liste);         │
+  │      Profil über Einstellungen → Person-Symbol        │
 
-  ┌──────────────────────── ZIEL ⬜ ───────────────────────┐
-  │   ⬜ RFOF-Transfers (OpTransfer im Prototyp-Ledger)     │
-  │   ⬜ In-App-DEX-Routing (statt Deep-Link)               │
-  │   ⬜ Jetton/ERC20/SPL-Token-Balances                    │
-  │   ⬜ Test/Mainnet-Umschaltung je Kette                  │
-  │   ⬜ Transaktionshistorie je Adresse                    │
-  └────────────────────────────────────────────────────────┘
+  │───────────────────────────────────────────────────────┐
+  │  Roadmap (vormals ZIEL) — jetzt live ✅               │
+  │   ✅ RFOF-Transfers — OpTransfer (Kind 3) on-chain,    │
+  │      /api/transfer + /api/history/{id} (16 Endpunkte) │
+  │   ✅ In-App-DEX-Quotes (CoinGecko) + Deep-Link-DEX     │
+  │   ✅ Jetton/ERC-20/SPL-Token-Balances im Balance-Panel │
+  │   ✅ Test/Mainnet-Umschaltung je Kette (RFOF/TON/EVM/  │
+  │      SOL), gespeichert in rfof.networks.v1            │
+  │   ✅ Transaktionshistorie je Adresse (RFOF via Node,   │
+  │      TON via tonapi, EVM via Blockscout, SOL via RPC) │
+  └───────────────────────────────────────────────────────┘
 ```
 
 ### OAuth-Login-Flow (jetzt)
@@ -282,6 +301,38 @@ sich **zwei RFOF-Adressen**:
   SOL-Adressen kommen von den verbundenen Wallets (TON Connect, MetaMask,
   Phantom) und werden daneben angezeigt
 
+## RFOF Connect — der universelle Stecker
+
+`web/connect/rfof-connect.js` ist ein abhängigkeitsfreies ES-Modul, das jede
+statische RFOF-Frontend-Seite (GitHub Pages, Vercel, Telegram Mini App) mit
+einem einzigen `<script type="module">` an die eigene Node anschließt:
+
+- **Maske statt Identität:** aus jeder Provider-Identity (Supabase-ID,
+  Benutzername, OAuth-Sub) wird per SHA-256 eine stabile Maske
+  `rfof-<hex12>` abgeleitet — nie eine E-Mail, nie ein Klartext-Name.
+- **Ein Account, eine Session:** Register (409-tolerant) → Login →
+  vereinheitlichte `X-RFOF-Session` (24 h), abgelegt unter
+  `rfof.connect.v1` — derselbe Schlüssel in allen Frontends.
+- **Geräte-Passwort statt Passwort-Wiederverwendung:** einmalig 32 Byte
+  CSPRNG, nur lokal (`rfof.connect.pw.v1`), nie im Repo.
+- **Alle 16 ABI-Endpunkte** als Sockets (`call("balance", { params: { id } })`),
+  direkt gegen die Node oder proxyt durch die TGRAM-Kabel-Box
+  (`boxUrl` statt `nodeUrl`).
+- **Session bleibt Träger:** auth-Pflichtige Dosen (`accountMe`,
+  `accountLogout`, `transfer`) bekommen den Header automatisch.
+
+```js
+import { createRfofConnect } from './rfof-connect.js';
+const rfof = createRfofConnect({ nodeUrl: 'https://node.example.com' });
+await rfof.ensureSession({ identity: userId });   // Kabel einstecken
+await rfof.call('chaininfo');                     // Dose benutzen
+await rfof.logout();                              // überall abmelden
+```
+
+Getestet (`node --test web/connect/`, 7 Tests, auch in CI): Masken-Stabilität,
+Register/Login-Flow inkl. 409, Session-Header nur bei auth-Dosen, Pfad-Param-
+Encoding, Logout serverseitig + lokal, Box-Proxy-Modus.
+
 ## RFOF-SDK und ABI
 
 Schlüsselfertige Entwickler-Infrastruktur: das SDK [`sdk/js/`](sdk/js/README.md)
@@ -296,7 +347,7 @@ und Codec-Regeln wie die Go-Node (per Cross-Vektor-Tests abgeglichen):
 - **RBOC**: `Cell`/`encodeCell`/`decodeCell`/`cellHash` — byte-kompatibel zur
   Go-Node (magic `52424f43`, Pre-Order-DFS, Deduplication)
 - **ABI**: [`sdk/abi/rfof-abi.json`](sdk/abi/rfof-abi.json) beschreibt Ops
-  (OpStore=0, OpRent=1, OpRegister=2), Tokenomics (Block-Reward 50,
+  (OpStore=0, OpRent=1, OpRegister=2, OpTransfer=3), Tokenomics (Block-Reward 50,
   Rent 10/Cell/100 Blöcke, Burn 0.5), Account-/Session-Format und alle
   REST-Endpunkte; per Test mit den SDK-Konstanten abgeglichen
 
@@ -361,6 +412,32 @@ abstimmen — blockReward, RentPricePerCell, RentBlocksPerUnit — gewichtet mit
 Stake × PoWS-Score zum Snapshot-Block. Bis dahin sind die Parameter im
 Prototyp konsensual fest verdrahtet (konzept.md).
 
+## Genesis-Badge (cNFT + SBT) — `rfof-node genesis-badge`
+
+Der Genesis-Block der RFOF-Chain ist die Identität des Netzes — und wird als
+Profilbild-Artifact sichtbar gemacht: ein deterministisch gerenderter
+1024x1024-PNG (stdlib-only, byte-reproduzierbar mit `--timestamp`), der
+denselben Block in **TON-, ETH- und SOL-nativer Form** verankert:
+
+```bash
+cd node
+go run ./cmd/rfof-node genesis-badge --timestamp 1735689600 --out genesis-badge.png
+```
+
+- **TON**: User-friendly-Adresse (Tag `0x11` + Workchain `0x00` + Genesis-Hash
+  + CRC16-XModem, Base64URL, 48 Zeichen) — mit einem TON-Explorer prüfbar
+- **ETH**: EVM-Adresse aus den letzten 20 Bytes des Genesis-Hash
+- **SOL**: Ed25519-Pubkey (Base58 des vollen 32-Byte-Hash)
+- **Token-Typ**: cNFT (eines pro Chain) + SBT (soulbound, nicht übertragbar,
+  an das RFOF-Ledger gebunden) — Vorstufe der SBT-Identity unten
+- Das PNG enthält Hash, CellRoot, alle drei Anker und ein aus dem Genesis-Hash
+  abgeleitetes Block-Mosaik
+
+Telegram-Hinweis: die Bot-API hat keinen Profilbild-Endpunkt — das Bild wird
+einmalig per **@BotFather `/setuserpic`** hochgeladen (Rückgängig: dort ein
+anderes Bild hochladen). Danach zeigt es der Bot überall: t.me-Link,
+Login-Widget und TonConnect-Modal.
+
 ## SBT-Identity (geplant)
 
 Miner-Badges als soulbound Token (SBT, nicht übertragbar, Ownership-Proof
@@ -390,7 +467,7 @@ Wallet-UI über [tonapi.io](https://tonapi.io).
 
 ## API & Docs (in der App)
 
-Nach dem Login zeigt die Wallet-UI unter **API & Docs** alle 14 Endpunkte der
+Nach dem Login zeigt die Wallet-UI unter **API & Docs** alle 16 Endpunkte der
 Node-API aus der ABI (`sdk/abi/rfof-abi.json`) — mit Beschreibung, Parametern
 und Ausführen-Button direkt in der App. Wer das System nutzt, kann die API
 damit live benutzen, ohne selbst zu codieren. Dieselben Endpunkte sind im SDK
@@ -582,6 +659,73 @@ TEE-Integritätsnachweise von Cocoon als Richtung für den
 Verfügbarkeitsbeweis (PoST) jenseits der Seed-Challenge, (4) gocoon als
 Go-Bibliothek für die Node.
 
+
+### App-Center-Standard-Apps (Quellen-Mapping)
+
+Jede vorinstallierte App im Wallet-App-Center stammt aus einem Link in
+dieser README oder aus den Swap-Buttons der Wallet-UI:
+
+| App | Quelle |
+|---|---|
+| RFOF PoWS Wallet | dieses Repo (`web/wallet-ui/`) |
+| TON-Coin dApp | [RFOF-NETWORK/TON-Coin](https://github.com/RFOF-NETWORK/TON-Coin) |
+| TGRAM Launchpad | [RFOF-NETWORK/TGRAM](https://github.com/RFOF-NETWORK/TGRAM) |
+| ton.vote Governance | [orbs-network/ton-vote](https://github.com/orbs-network/ton-vote) → [ton.vote](https://ton.vote/) |
+| TON AI Agents | [agents.ton.org](https://agents.ton.org/getting-started#create-wallet) |
+| TON Docs | [NFT/SBT-Vergleich](https://docs.ton.org/contracts/standard/tokens/nft/comparison) |
+| TON API Explorer | [tonkeeper/tonapi](https://github.com/tonkeeper/tonapi) → [tonapi.io](https://tonapi.io/) |
+| DYOR.io | [DYOR.io](https://dyor.io/) (closed source, nur API) |
+| STON.fi DEX | [STON.fi](https://ston.fi/) (TON-Swap-Button) |
+| TVM Web Viewer | [ton-blockchain/tvm-web-viewer](https://github.com/ton-blockchain/tvm-web-viewer) |
+| TON Verifier | [ton-blockchain/verifier](https://github.com/ton-blockchain/verifier) → [verifier.ton.org](https://verifier.ton.org/) |
+
+Entwickler-Repos aus dieser README (tdlib, tonweb, pytonlib, TxTracer,
+sandbox, cocoon, gocoon u. a.) sind bewusst **nicht** App-Center-Einträge —
+sie sind Werkzeuge, keine dApps.
+
+### RFOF-NETWORK/TON-Coin (Schwesterrepo: binäre TON-Verwaltung)
+
+- [TON-Coin](https://github.com/RFOF-NETWORK/TON-Coin) — non-custodiale
+  TON-dApp-Grundlage der Organisation, in der TON-Anbindung bereits auf
+  binärer Ebene begonnen ist: TON Connect mit Build-Zeit-Manifest
+  (`VITE_APP_URL` ohne Trailing Slash — dasselbe Manifest-Muster wie
+  `tonconnect-manifest.json` hier), Jetton-Starter-Contracts (Acton/Tolk),
+  experimental STON.fi-Integration (standardmäßig deaktiviert) und
+  Telegram-Mini-App-Embedding über
+  [TGRAM](https://rfof-network.github.io/TGRAM/app/index.html)
+  (Launchpad → TON-Coin dApp).
+- Profil-API (`api/profile.py`, Vercel-Serverless): HMAC-verifizierte
+  Telegram-Mini-App-`initData`, Speicherung als verschlüsseltes JSON
+  (AES-256-GCM serverseitig, Key niemals im Browser) via GitHub Contents API
+  mit Konflikt-Erkennung über Datei-SHA — passt zur AES-256-GCM-Policy der
+  RFOF-Wallet (`rfof.wallet.v1.*`).
+- Im App Center der Wallet-UI ist TON-Coin als vorinstallierte Standard-App
+  verlinkt; Wallet-UI und TON-Coin teilen dasselbe Non-Custodial-Prinzip
+  (Signieren nur nach expliziter Freigabe des Users).
+
+### RFOF-NETWORK/TGRAM (Telegram-Launchpad, Mini-App-Plattform)
+
+- [TGRAM](https://github.com/RFOF-NETWORK/TGRAM) — Telegram-Mini-App-Plattform
+  der Organisation, live unter
+  [rfof-network.github.io/TGRAM/app/index.html](https://rfof-network.github.io/TGRAM/app/index.html).
+  Einbettungsmuster: die TON-Coin dApp läuft als **sandboxed iframe**
+  (`allow-scripts allow-same-origin allow-forms allow-popups`, lazy
+  `data-src`, `referrerpolicy="no-referrer"`) im Launchpad-Pane
+  „TON-Coin dApp" — genau dieses Muster ist der vorgesehene Weg, die
+  RFOF-Wallet-UI später als Mini-App-Pane einzubetten.
+- Serverlose API unter `api/`: `stars.js` (Telegram-Stars-Zahlungsjournal,
+  XTR-Rechnungen + Erstattungen via PostgreSQL-`DATABASE_URL` und
+  Webhook-Secret, Sync über `scripts/sync-star-history.js`), `_tonproof.js`
+  (TON Proof), `_liteserver.js`, `_cells.js` (Cell-Speicher), `profile.js`
+  (Profil-API) und Copilot/KI-Module.
+- Bekannter Stand: das `tonconnect-manifest.json` im TGRAM-Root ist ein
+  Platzhalter (`url: https://github.io`) und muss vor echtem
+  TON-Connect-Einsatz auf die echte Mini-App-URL umgestellt werden —
+  gleiche Regel wie im RFOF-Hauptrepo (Manifest-URL ohne Trailing Slash,
+  erreichbares `iconUrl`).
+- Relevanz für RFOF: das Launchpad ist die Distributionsoberfläche für
+  Mini-Apps (Tabs/Panes statt Bottom-Nav); die RFOF-Wallet-UI nutzt denselben
+  Telegram-Mini-App-Ansatz mit eigener Bottom-Navigation.
 
 ## Stand bezogen auf die Roadmap (konzept.md, Abschnitt 7)
 

@@ -791,8 +791,6 @@
     function walletUrlWithParams() {
       const params = new URLSearchParams();
       params.set("account", maskName || sessionStorage.getItem(SESSION_KEY) || "");
-      const token = sessionStorage.getItem(SESSION_TOKEN);
-      if (token) params.set("session", token);
       if (walletRecords["12"]) params.set("rfof12", walletRecords["12"].address);
       if (walletRecords["24"]) params.set("rfof24", walletRecords["24"].address);
       if (tonAddress) params.set("ton", tonAddress);
@@ -1083,8 +1081,6 @@
       const username = sessionStorage.getItem(SESSION_KEY) || "";
       const params = new URLSearchParams();
       params.set("account", username);
-      const token = sessionStorage.getItem(SESSION_TOKEN);
-      if (token) params.set("session", token);
       if (maskName) params.set("account", maskName);
       if (walletRecords["12"]) params.set("rfof12", walletRecords["12"].address);
       if (walletRecords["24"]) params.set("rfof24", walletRecords["24"].address);

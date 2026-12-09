@@ -5,12 +5,100 @@ const ADMINS_KEY = "rfof.appcenter.admins";
 const ADMIN_CODE = "rfof-admin";
 const VOTES_TO_PUBLISH = 3;
 
+const BASE_URL = "https://rfof-network.github.io/rfof-mining-blockchain";
+
+const DEFAULT_APPS = [
+  {
+    id: "app-built-in-wallet",
+    name: "RFOF PoWS Wallet",
+    url: BASE_URL + "/web/wallet-ui/index.html",
+    desc: "Balance in $, Senden, QR, Swap, Sessions",
+    builtIn: true,
+  },
+  {
+    id: "app-built-in-toncoin",
+    name: "TON-Coin dApp",
+    url: "https://rfof-network.github.io/TON-Coin/",
+    desc: "Non-custodiale TON-dApp (Schwesterrepo)",
+    builtIn: true,
+  },
+  {
+    id: "app-built-in-tgram",
+    name: "TGRAM Launchpad",
+    url: "https://rfof-network.github.io/TGRAM/app/index.html",
+    desc: "Telegram-Mini-App mit TON-Coin-Embedding",
+    builtIn: true,
+  },
+  {
+    id: "app-built-in-tonapi",
+    name: "TON API Explorer",
+    url: "https://tonapi.io/",
+    desc: "Accounts, Transaktionen, NFTs auf TON",
+    builtIn: true,
+  },
+  {
+    id: "app-built-in-dyor",
+    name: "DYOR.io",
+    url: "https://dyor.io/",
+    desc: "TON-Token-Analytics und Trust-Scores",
+    builtIn: true,
+  },
+  {
+    id: "app-built-in-stonfi",
+    name: "STON.fi DEX",
+    url: "https://ston.fi/",
+    desc: "Swaps im TON-Ökosystem",
+    builtIn: true,
+  },
+  {
+    id: "app-built-in-tonvote",
+    name: "ton.vote Governance",
+    url: "https://ton.vote/",
+    desc: "On-Chain-Governance-Muster (Orbs)",
+    builtIn: true,
+  },
+  {
+    id: "app-built-in-agents",
+    name: "TON AI Agents",
+    url: "https://agents.ton.org/getting-started#create-wallet",
+    desc: "Agentic Wallets mit Operator/Owner-Muster",
+    builtIn: true,
+  },
+  {
+    id: "app-built-in-tondocs",
+    name: "TON Docs",
+    url: "https://docs.ton.org/contracts/standard/tokens/nft/comparison",
+    desc: "NFT/SBT-Standard-Vergleich (Referenz)",
+    builtIn: true,
+  },
+  {
+    id: "app-built-in-tvmviewer",
+    name: "TVM Web Viewer",
+    url: "https://ton-blockchain.github.io/tvm-web-viewer/",
+    desc: "BOC/Cell-Inspektor im Browser",
+    builtIn: true,
+  },
+  {
+    id: "app-built-in-verifier",
+    name: "TON Verifier",
+    url: "https://verifier.ton.org/",
+    desc: "Contract-Quellen verifizieren",
+    builtIn: true,
+  },
+];
+
 function loadStore() {
   try {
     const raw = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
-    if (raw && Array.isArray(raw.apps) && Array.isArray(raw.proposals)) return raw;
+    if (raw && Array.isArray(raw.apps) && Array.isArray(raw.proposals)) {
+      const known = new Set(raw.apps.map((a) => a.id));
+      for (const app of DEFAULT_APPS) {
+        if (!known.has(app.id)) raw.apps.push({ ...app });
+      }
+      return raw;
+    }
   } catch (err) {}
-  return { apps: [], proposals: [] };
+  return { apps: DEFAULT_APPS.map((a) => ({ ...a })), proposals: [] };
 }
 
 function saveStore(store) {
@@ -177,11 +265,12 @@ export function AppCenter({ accountKey }) {
         <div className="block addr-row" key={app.id}>
           <span>
             <b>{app.name}</b>
+            {app.builtIn && <span className="app-badge">vorinstalliert</span>}
             {app.desc ? " · " + app.desc : ""}
           </span>
           <span className="addr-actions">
             <a className="copy-btn" href={app.url} target="_blank" rel="noopener noreferrer">Öffnen</a>
-            {admin && (
+            {admin && !app.builtIn && (
               <button className="copy-btn" type="button" onClick={() => removeApp(app.id)}>Entfernen</button>
             )}
           </span>

@@ -145,3 +145,62 @@ func TestTimestampMonotonic(t *testing.T) {
 	}
 	_ = time.Now()
 }
+
+func TestOpTransferMovesBalance(t *testing.T) {
+	bc := newTestChain()
+	if _, err := bc.ProduceBlock("alice", nil); err != nil {
+		t.Fatalf("ProduceBlock: %v", err)
+	}
+	start := bc.Balance("alice")
+	if start == 0 {
+		t.Fatal("alice must hold a reward before transferring")
+	}
+
+	ops := []Op{{Kind: OpTransfer, Owner: "alice", To: "bob", Amount: 10}}
+	if _, err := bc.ProduceBlock("bob", ops); err != nil {
+		t.Fatalf("ProduceBlock transfer: %v", err)
+	}
+	if got := bc.Balance("bob"); got != 10+uint64(token.RewardAt(2)*8/10) {
+		t.Fatalf("bob must hold transfer plus reward, got %d", got)
+	}
+	if got := bc.Balance("alice"); got != start-10 {
+		t.Fatalf("alice must hold %d after transfer, got %d", start-10, got)
+	}
+
+	var found bool
+	for _, b := range bc.Blocks {
+		for _, op := range b.Ops {
+			if op.Kind == OpTransfer && op.To == "bob" {
+				found = true
+			}
+		}
+	}
+	if !found {
+		t.Fatal("transfer op must be anchored in a block")
+	}
+}
+
+func TestOpTransferInsufficientBalance(t *testing.T) {
+	bc := newTestChain()
+	if _, err := bc.ProduceBlock("alice", nil); err != nil {
+		t.Fatalf("ProduceBlock: %v", err)
+	}
+	ops := []Op{{Kind: OpTransfer, Owner: "alice", To: "bob", Amount: bc.Balance("alice") + 1}}
+	if _, err := bc.ProduceBlock("bob", ops); err != ErrInsufficientBalance {
+		t.Fatalf("expected ErrInsufficientBalance, got %v", err)
+	}
+	if bc.Balance("bob") != 0 {
+		t.Fatalf("failed transfer must not credit the recipient, bob holds %d", bc.Balance("bob"))
+	}
+}
+
+func TestOpTransferBadRecipient(t *testing.T) {
+	bc := newTestChain()
+	if _, err := bc.ProduceBlock("alice", nil); err != nil {
+		t.Fatalf("ProduceBlock: %v", err)
+	}
+	ops := []Op{{Kind: OpTransfer, Owner: "alice", To: "alice", Amount: 1}}
+	if _, err := bc.ProduceBlock("alice", ops); err != ErrBadTransferTo {
+		t.Fatalf("expected ErrBadTransferTo, got %v", err)
+	}
+}
