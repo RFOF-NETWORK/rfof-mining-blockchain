@@ -469,10 +469,12 @@
         <button class="oauth-btn microsoft" type="button" data-oauth="microsoft"><b>Microsoft</b>&nbsp;Login</button>
       </div>
       <div id="telegram-widget-slot" style="display:none;text-align:center;margin-top:8px;"></div>
+      <div id="google-widget-slot" style="display:none;text-align:center;margin-top:8px;"></div>
       <p class="oauth-note">
-        Social-Login öffnet den Konto-Auswahl-Popup des jeweiligen Anbieters
-        (Google/GitHub/Telegram/Microsoft). Die Client-IDs werden in
-        <code>index.html</code> unter <code>OAUTH_CONFIG</code> hinterlegt.
+        Social-Login: Google und Telegram über das offizielle Widget unter den
+        Buttons, Microsoft und GitHub über den Konto-Auswahl-Popup des
+        Anbieters. Die Client-IDs werden in <code>index.html</code> unter
+        <code>OAUTH_CONFIG</code> hinterlegt - niemals Secrets.
       </p>
       <div class="tabs">
         <button class="tab active" id="tab-login" type="button">Anmelden</button>
@@ -1299,6 +1301,14 @@
     function startOAuth(provider) {
       const cfg = OAUTH_CONFIG[provider];
       if (!cfg) return;
+      if (provider === "google") {
+        if (!cfg.clientId) {
+          setHint("Google-Login: erst die Client-ID in index.html (OAUTH_CONFIG) hinterlegen.", "err");
+          return;
+        }
+        showGoogleWidget();
+        return;
+      }
       if (provider === "telegram") {
         if (cfg.botUsername) {
           showTelegramWidget();
@@ -1368,6 +1378,84 @@
       slot.appendChild(script);
       setHint("Telegram: im Widget unter den Buttons den Account bestätigen.", "ok");
     }
+
+    let googleJwks = null;
+
+    async function verifyGoogleJwt(credential) {
+      const cfg = OAUTH_CONFIG.google;
+      const parts = credential.split(".");
+      if (parts.length !== 3) throw new Error("ung\u00fcltiges Token-Format");
+      let header;
+      let payload;
+      try {
+        header = JSON.parse(b64urlDecode(parts[0]));
+        payload = JSON.parse(b64urlDecode(parts[1]));
+      } catch (err) {
+        throw new Error("ung\u00fcltiges Token-Format");
+      }
+      if (header.alg !== "RS256") throw new Error("unerwarteter Signaturalgorithmus");
+      async function fetchJwks() {
+        const res = await fetch("https://www.googleapis.com/oauth2/v3/certs");
+        if (!res.ok) throw new Error("Google-Schl\u00fcssel konnten nicht geladen werden");
+        return res.json();
+      }
+      if (!googleJwks) googleJwks = await fetchJwks();
+      let key = (googleJwks.keys || []).find((k) => k.kid === header.kid);
+      if (!key) {
+        googleJwks = await fetchJwks();
+        key = (googleJwks.keys || []).find((k) => k.kid === header.kid);
+      }
+      if (!key) throw new Error("unbekannter Signaturschl\u00fcssel");
+      const cryptoKey = await crypto.subtle.importKey("jwk", key, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+      const b64 = parts[2].replace(/-/g, "+").replace(/_/g, "/");
+      const sig = Uint8Array.from(atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4)), (c) => c.charCodeAt(0));
+      const data = new TextEncoder().encode(parts[0] + "." + parts[1]);
+      const valid = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", cryptoKey, sig, data);
+      if (!valid) throw new Error("Signatur ung\u00fcltig");
+      if (payload.aud !== cfg.clientId) throw new Error("audience mismatch");
+      if (["accounts.google.com", "https://accounts.google.com"].indexOf(payload.iss) === -1) throw new Error("issuer mismatch");
+      if ((payload.exp || 0) * 1000 < Date.now()) throw new Error("Token abgelaufen");
+      return payload;
+    }
+
+    function loadGoogleGsi() {
+      return new Promise((resolve, reject) => {
+        if (window.google && window.google.accounts) return resolve();
+        const script = document.createElement("script");
+        script.src = "https://accounts.google.com/gsi/client";
+        script.async = true;
+        script.onload = resolve;
+        script.onerror = () => reject(new Error("Google-Script konnte nicht geladen werden"));
+        document.head.appendChild(script);
+      });
+    }
+
+    async function showGoogleWidget() {
+      const cfg = OAUTH_CONFIG.google;
+      const slot = document.getElementById("google-widget-slot");
+      if (!slot) return;
+      try {
+        await loadGoogleGsi();
+      } catch (err) {
+        setHint(err.message, "err");
+        return;
+      }
+      slot.innerHTML = "";
+      slot.style.display = "block";
+      window.google.accounts.id.initialize({ client_id: cfg.clientId, callback: window.onGoogleCredential });
+      window.google.accounts.id.renderButton(slot, { theme: "filled_black", size: "large", text: "signin_with", shape: "pill", width: 260 });
+      setHint("Google: im Widget unter den Buttons das Konto ausw\u00e4hlen.", "ok");
+    }
+
+    window.onGoogleCredential = async (resp) => {
+      try {
+        if (!resp || !resp.credential) throw new Error("keine Anmeldung erhalten");
+        const payload = await verifyGoogleJwt(resp.credential);
+        await loginWithOAuth("google", payload);
+      } catch (err) {
+        setHint("Google-Login fehlgeschlagen: " + err.message, "err");
+      }
+    };
 
     async function exchangePkce(provider, code) {
       const cfg = OAUTH_CONFIG[provider];
