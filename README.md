@@ -39,6 +39,15 @@ liegen als **inhaltadressierbare Cells** (BOC-Format, TON-inspiriert).
   │  [TON Connect] [Web3/MetaMask] [Solana/Phantom]        │
   │  [⚙ Einstellungen]                    [Abmelden]       │
   │────────────────────────────────────────────────────────│
+  │  Balance-Hero (zentriert oben, alle Tabs)              │
+  │   ✅ Gesamt in $ (CoinGecko-Kurse) + je Kette 0.000    │
+  │────────────────────────────────────────────────────────│
+  │  Sessions (wie in Tonkeeper, in den Einstellungen)     │
+  │   ✅ entsteht erst durch Connect/Login                 │
+  │   ✅ an/aus-Schalter (an = Freigabe in der Wallet)     │
+  │   ✅ "+" speichert, Auto-Wiederherstellung beim Login  │
+  │   ✅ Zeitstempel, ⏱ Stoppuhr, Hash, IP je Balken      │
+  │────────────────────────────────────────────────────────│
   │  Wallet-Adressen                                       │
   │   ✅ RFOF (12 W)  rfof1q…   (BIP39, Settings-reveal)   │
   │   ✅ RFOF (24 W)  rfof1q…   (BIP39, Settings-reveal)   │
@@ -54,6 +63,10 @@ liegen als **inhaltadressierbare Cells** (BOC-Format, TON-inspiriert).
   │   ✅ QR-Scan      Kamera-Scan (jsQR)                   │
   │   ✅ Swap         DEX-Deep-Links (STON.fi/Uniswap/Jup) │
   └────────────────────────────────────────────────────────┘
+  │────────────────────────────────────────────────────────│
+  │  Mini-App-Bottom-Nav (Telegram-Stil, 6 Tabs)           │
+  │   ✅ App Center · Home · AI · Gaming Hub · Profil ·   │
+  │      Docs (API-Runner + klickbare Endpunkt-Liste)     │
 
   ┌──────────────────────── ZIEL ⬜ ───────────────────────┐
   │   ⬜ RFOF-Transfers (OpTransfer im Prototyp-Ledger)     │
@@ -582,6 +595,26 @@ TEE-Integritätsnachweise von Cocoon als Richtung für den
 Verfügbarkeitsbeweis (PoST) jenseits der Seed-Challenge, (4) gocoon als
 Go-Bibliothek für die Node.
 
+
+### RFOF-NETWORK/TON-Coin (Schwesterrepo: binäre TON-Verwaltung)
+
+- [TON-Coin](https://github.com/RFOF-NETWORK/TON-Coin) — non-custodiale
+  TON-dApp-Grundlage der Organisation, in der TON-Anbindung bereits auf
+  binärer Ebene begonnen ist: TON Connect mit Build-Zeit-Manifest
+  (`VITE_APP_URL` ohne Trailing Slash — dasselbe Manifest-Muster wie
+  `tonconnect-manifest.json` hier), Jetton-Starter-Contracts (Acton/Tolk),
+  experimental STON.fi-Integration (standardmäßig deaktiviert) und
+  Telegram-Mini-App-Embedding über
+  [TGRAM](https://rfof-network.github.io/TGRAM/app/index.html)
+  (Launchpad → TON-Coin dApp).
+- Profil-API (`api/profile.py`, Vercel-Serverless): HMAC-verifizierte
+  Telegram-Mini-App-`initData`, Speicherung als verschlüsseltes JSON
+  (AES-256-GCM serverseitig, Key niemals im Browser) via GitHub Contents API
+  mit Konflikt-Erkennung über Datei-SHA — passt zur AES-256-GCM-Policy der
+  RFOF-Wallet (`rfof.wallet.v1.*`).
+- Im App Center der Wallet-UI ist TON-Coin als vorinstallierte Standard-App
+  verlinkt; Wallet-UI und TON-Coin teilen dasselbe Non-Custodial-Prinzip
+  (Signieren nur nach expliziter Freigabe des Users).
 
 ## Stand bezogen auf die Roadmap (konzept.md, Abschnitt 7)
 

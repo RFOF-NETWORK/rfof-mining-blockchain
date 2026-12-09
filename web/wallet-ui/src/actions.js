@@ -61,6 +61,40 @@ export async function fetchBalances({ ton, evm, sol }) {
   return Promise.all(rows.map(async ([name, p]) => [name, await p]));
 }
 
+const PRICES_URL =
+  "https://api.coingecko.com/api/v3/simple/price?ids=the-open-network,ethereum,solana&vs_currencies=usd";
+
+export async function fetchPortfolio({ ton, evm, sol }) {
+  const entries = [];
+  if (ton) entries.push(["ton", "TON", tonBalance(ton)]);
+  if (evm) entries.push(["evm", "ETH", evmBalance(evm)]);
+  if (sol) entries.push(["sol", "SOL", solBalance(sol)]);
+  const jobs = [
+    fetch(PRICES_URL)
+      .then((r) => (r.ok ? r.json() : {}))
+      .catch(() => ({})),
+    ...entries.map(([key, label, p]) =>
+      p
+        .then((text) => [key, label, parseFloat(text)])
+        .catch(() => [key, label, null])
+    ),
+  ];
+  const [prices, ...results] = await Promise.all(jobs);
+  const rate = {
+    ton: prices["the-open-network"] && prices["the-open-network"].usd,
+    evm: prices.ethereum && prices.ethereum.usd,
+    sol: prices.solana && prices.solana.usd,
+  };
+  const rows = results.map(([key, label, amount]) => ({
+    key,
+    label,
+    amount: Number.isFinite(amount) ? amount : null,
+    usd: Number.isFinite(amount) && rate[key] ? amount * rate[key] : null,
+  }));
+  const totalUsd = rows.reduce((sum, r) => sum + (r.usd || 0), 0);
+  return { rows, totalUsd: rows.length && Number.isFinite(totalUsd) ? totalUsd : null };
+}
+
 export async function makeQr(text) {
   return QRCode.toDataURL(text, { width: 220, margin: 1 });
 }

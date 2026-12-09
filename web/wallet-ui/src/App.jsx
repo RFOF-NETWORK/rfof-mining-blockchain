@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { chainInfo, blocks, cells, storeCell, rentCell, proveCell, api } from "./api.js";
 import { sessionAccount, sessionToken, clearSession, deviceKey, loadWalletRecords, saveWalletRecords, decryptPhrase } from "./identity.js";
 import { generateMnemonic, mnemonicToSeed, deriveRfofAddress, encryptPhrase } from "../../../sdk/js/src/crypto.js";
-import { fetchBalances, makeQr, sendTon, sendEvm, sendSol, openSwap, scanFromVideo } from "./actions.js";
+import { fetchBalances, fetchPortfolio, makeQr, sendTon, sendEvm, sendSol, openSwap, scanFromVideo } from "./actions.js";
 import { AppCenter, AiHub, GamingHub, ProfileHub } from "./hub.jsx";
 import abi from "../../../sdk/abi/rfof-abi.json";
 
@@ -128,6 +128,8 @@ export default function App() {
   const [tab, setTab] = useState("home");
   const [sessions, setSessions] = useState(() => loadSessions());
   const [nowTs, setNowTs] = useState(Date.now());
+  const [portfolio, setPortfolio] = useState(null);
+  const [portfolioMsg, setPortfolioMsg] = useState("");
   const sessionsRef = useRef(sessions);
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
@@ -238,6 +240,26 @@ export default function App() {
     const t = setInterval(() => setNowTs(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
+
+  useEffect(() => {
+    let live = true;
+    if (!tonAddress && !evmAddress && !solAddress) {
+      setPortfolio(null);
+      setPortfolioMsg("");
+      return () => {};
+    }
+    setPortfolioMsg("");
+    fetchPortfolio({ ton: tonAddress, evm: evmAddress, sol: solAddress })
+      .then((res) => {
+        if (live) setPortfolio(res);
+      })
+      .catch((err) => {
+        if (live) setPortfolioMsg("Saldenabruf fehlgeschlagen: " + err.message);
+      });
+    return () => {
+      live = false;
+    };
+  }, [tonAddress, evmAddress, solAddress]);
 
   useEffect(() => {
     const store = loadSessions();
@@ -743,6 +765,29 @@ export default function App() {
         </div>
       </header>
       <main>
+        <section className="card balance-hero">
+          <div className="balance-label">Gesamtbalance (USD · Mainnet)</div>
+          <div className="balance-total">
+            {!tonAddress && !evmAddress && !solAddress
+              ? "0.000"
+              : portfolio && portfolio.totalUsd != null
+                ? "$" + portfolio.totalUsd.toFixed(2)
+                : "…"}
+          </div>
+          <div className="balance-coins">
+            {portfolio && portfolio.rows.length
+              ? portfolio.rows.map((r) => (
+                  <span className="balance-coin" key={r.key}>
+                    <b>{r.amount != null ? r.amount.toFixed(4) : "—"} {r.label}</b>
+                    {r.usd != null ? " ≈ $" + r.usd.toFixed(2) : ""}
+                  </span>
+                ))
+              : (!tonAddress && !evmAddress && !solAddress) && (
+                  <span className="balance-coin muted">RFOF · TON · ETH · SOL — oben links verbinden</span>
+                )}
+          </div>
+          {portfolioMsg && <div className="block muted">{portfolioMsg}</div>}
+        </section>
         {settingsOpen && (
           <section className="card settings">
             <h2>Einstellungen · RFOF-Wallet</h2>
@@ -788,7 +833,7 @@ export default function App() {
                 <div className="session-row" key={chain}>
                   <div className="session-info">
                     <span className="session-name">
-                      {labels[chain] || chain}: <b>{addr ? (chain === "login" ? addr : short(addr)) : "aus"}</b>
+                      {labels[chain] || chain}: <b>{addr ? addr : "aus"}</b>
                       {entry.saved && <span className="session-saved"> · gespeichert</span>}
                     </span>
                     <span className="session-meta">
@@ -976,7 +1021,7 @@ export default function App() {
               </label>
               {receiveAddr && (
                 <div className="block addr-row">
-                  <span><b>{short(receiveAddr)}</b></span>
+                  <span><b>{receiveAddr}</b></span>
                   <button className="copy-btn" type="button" onClick={() => copyText(receiveAddr, "Adresse")}>Kopieren</button>
                 </div>
               )}
@@ -1105,6 +1150,24 @@ export default function App() {
             direkt hier ausführen, ohne selbst zu codieren. Spezifikation:
             <code> sdk/abi/rfof-abi.json</code>
           </p>
+          <div className="docs-overview">
+            {abi.api.endpoints.map((e) => (
+              <button
+                type="button"
+                className={docsEndpoint === e.name ? "docs-row active" : "docs-row"}
+                key={e.name}
+                onClick={() => {
+                  setDocsEndpoint(e.name);
+                  setDocsValues({});
+                  setDocsResult("");
+                }}
+              >
+                <span className={"docs-method m-" + e.method.toLowerCase()}>{e.method}</span>
+                <span className="docs-path">{e.path}</span>
+                <span className="docs-desc-short">{e.description}</span>
+              </button>
+            ))}
+          </div>
           <select
             value={docsEndpoint}
             onChange={(e) => {
