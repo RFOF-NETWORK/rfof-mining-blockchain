@@ -14,6 +14,8 @@ liegen als **inhaltadressierbare Cells** (BOC-Format, TON-inspiriert).
 | `contracts/` | Tact + FunC | `StorageCell`-Contract für die TON-Sidechain (`store`, `rent`, `prove`) |
 | `web/static/` | HTML/CSS/JS | Wallet-UI, direkt vom Node ausgeliefert |
 | `web/wallet-ui/` | React + Vite | Wallet-UI als React-App |
+| `sdk/js/` | JavaScript | Offizielles SDK (`@rfof-network/sdk`): API-Client, BIP39-Wallet, RBOC-Cells, ABI-Helfer |
+| `sdk/abi/` | JSON | Maschinenlesbare ABI (`rfof-abi.json`): Ops, Cell-Format, Tokenomics, Contract-Messages, API-Endpunkte |
 | `crates/rfof-core/` | Rust | Kernprimitive (Cells, BOC, PoWS-Score, Emission) als Bibliothek |
 | `docs/` | Roff/Markdown | Konzept (`konzept.md`) und Man-Page (`rfof-node.1`) |
 
@@ -136,6 +138,30 @@ sich **zwei RFOF-Adressen**:
   automatisch als 24-Wörter-Phrase weiterverwendet. TON-, EVM- und
   SOL-Adressen kommen von den verbundenen Wallets (TON Connect, MetaMask,
   Phantom) und werden daneben angezeigt
+
+## RFOF-SDK und ABI
+
+Schlüsselfertige Entwickler-Infrastruktur: das SDK [`sdk/js/`](sdk/js/README.md)
+ist eine npm-fähige, abhängigkeitsfreie Bibliothek mit denselben Kryptografie-
+und Codec-Regeln wie die Go-Node (per Cross-Vektor-Tests abgeglichen):
+
+- **Wallet**: BIP39 12/24 Wörter, PBKDF2-HMAC-SHA512 → HKDF-SHA256,
+  `rfof1`-Adresse, Phrase at-rest AES-256-GCM (PBKDF2-SHA256, 210k Iterationen)
+- **Client**: register/login/me/blocks/balance/mine/stake + Storage-Contract
+  (`storageStore`, `storageRent`, `storageProve`, `storageList`) mit
+  `X-RFOF-Session`-Header und `RfofApiError`
+- **RBOC**: `Cell`/`encodeCell`/`decodeCell`/`cellHash` — byte-kompatibel zur
+  Go-Node (magic `52424f43`, Pre-Order-DFS, Deduplication)
+- **ABI**: [`sdk/abi/rfof-abi.json`](sdk/abi/rfof-abi.json) beschreibt Ops
+  (OpStore=0, OpRent=1, OpRegister=2), Tokenomics (Block-Reward 50,
+  Rent 10/Cell/100 Blöcke, Burn 0.5), Account-/Session-Format und alle
+  REST-Endpunkte; per Test mit den SDK-Konstanten abgeglichen
+
+```bash
+cd sdk/js
+npm install
+npm test
+```
 
 ## Simulation (Python)
 

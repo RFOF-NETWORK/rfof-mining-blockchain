@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RFOF Mining-Blockchain ABI",
+  "version": "1.0.0",
+  "chain": {
+    "name": "RFOF",
+    "consensus": "PoWS (Proof of Work & Stake)",
+    "cellFormat": "RBOC",
+    "networks": {
+      "rfof": ["test", "main"],
+      "ton": ["test", "main"],
+      "eth": ["test", "main"],
+      "sol": ["test", "main"]
+    }
+  },
+  "ops": [
+    {
+      "name": "store",
+      "kind": 0,
+      "fields": [
+        { "name": "owner", "type": "string", "pattern": "^[A-Za-z0-9_-]{2,32}$" },
+        { "name": "data", "type": "bytes", "encoding": "base64", "maxSize": 1023 },
+        { "name": "blocks", "type": "uint64", "default": 100 }
+      ]
+    },
+    {
+      "name": "rent",
+      "kind": 1,
+      "fields": [
+        { "name": "owner", "type": "string", "pattern": "^[A-Za-z0-9_-]{2,32}$" },
+        { "name": "address", "type": "bytes32", "encoding": "hex" },
+        { "name": "blocks", "type": "uint64" }
+      ]
+    },
+    {
+      "name": "register",
+      "kind": 2,
+      "fields": [
+        { "name": "username", "type": "string", "pattern": "^[A-Za-z0-9_-]{2,32}$" },
+        { "name": "record", "type": "AccountRecord", "embedded": "on-chain cell" }
+      ]
+    }
+  ],
+  "cell": {
+    "format": "RBOC",
+    "magic": "52424f43",
+    "maxDataSize": 1023,
+    "maxRefs": 4,
+    "addressAlgorithm": "sha3-256 over: u32be(len(data)) || data || u32be(len(refs)) || ref hashes",
+    "addressSize": 32,
+    "refOrder": "pre-order DFS, deduplicated by content hash"
+  },
+  "tokenomics": {
+    "blockReward": 50,
+    "rewardUnit": "RFOF",
+    "halvingIntervalYears": 4,
+    "rentPricePerCell": 10,
+    "rentBlocksPerUnit": 100,
+    "rentPriceFormula": "floor(rentPricePerCell * blocks / rentBlocksPerUnit)",
+    "burnRatio": 0.5
+  },
+  "account": {
+    "record": {
+      "username": "string",
+      "salt": "hex(16 bytes)",
+      "hash": "hex(32 bytes)",
+      "createdAt": "unix seconds"
+    },
+    "kdf": "PBKDF2-HMAC-SHA256",
+    "iterations": 210000,
+    "comparison": "constant-time (crypto/subtle)"
+  },
+  "session": {
+    "header": "X-RFOF-Session",
+    "tokenBytes": 32,
+    "ttlHours": 24
+  },
+  "contracts": [
+    {
+      "name": "StorageCell",
+      "language": "tact",
+      "source": "contracts/StorageCell.tact",
+      "funcSource": "contracts/StorageCell.fc",
+      "messages": {
+        "StoreCell": ["data: Slice", "prepaidBlocks: Int"],
+        "RentCell": ["address: Int", "blocks: Int"],
+        "StorageChallenge": ["address: Int", "seed: Int"],
+        "StorageProof": ["address: Int", "seed: Int", "proof: Int"],
+        "WithdrawFees": ["amount: Int"]
+      }
+    }
+  ],
+  "wallet": {
+    "mnemonic": "BIP39, 12 or 24 words, official English wordlist",
+    "seed": "PBKDF2-HMAC-SHA512(mnemonic, 'mnemonic'+passphrase, 2048) -> 512 bit",
+    "address": "HKDF-SHA256(info='RFOF/address/v1') -> base32(20B payload || 4B sha256-checksum), prefix 'rfof1'",
+    "atRest": "AES-256-GCM, key = PBKDF2-HMAC-SHA256(password, 16B salt, 210000 iterations), 12B IV"
+  },
+  "api": {
+    "auth": ["POST /api/account/register", "POST /api/account/login", "GET /api/account/me", "POST /api/account/logout", "POST /api/account/oauth"],
+    "chain": ["GET /api/chaininfo", "GET /api/blocks", "GET /api/balance/{id}", "POST /api/mine", "POST /api/stake"],
+    "storage": ["POST /api/storage/store", "POST /api/storage/rent", "POST /api/storage/prove", "GET /api/storage/list"]
+  }
+}

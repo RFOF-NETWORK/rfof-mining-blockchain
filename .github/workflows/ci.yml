@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: node/go.mod
+      - name: Vet
+        working-directory: node
+        run: go vet ./...
+      - name: Test
+        working-directory: node
+        run: go test ./...
+
+  sdk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Test SDK
+        working-directory: sdk/js
+        run: npm test
+
+  wallet-ui:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: web/wallet-ui/package-lock.json
+      - name: Build wallet UI
+        working-directory: web/wallet-ui
+        run: |
+          npm ci
+          npm run build
