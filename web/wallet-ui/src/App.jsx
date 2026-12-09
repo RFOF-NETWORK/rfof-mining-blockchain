@@ -387,8 +387,13 @@ export default function App() {
                 </h3>
                 <form onSubmit={(event) => revealPhrase(event, words)}>
                   <label>
-                    Wallet-Passwort
-                    <input name="password" type="password" autoComplete="current-password" required />
+                    Wallet-Passwort{!deviceKey() ? "" : " (leer = Geräteschlüssel)"}
+                    <input
+                      name="password"
+                      type="password"
+                      autoComplete="current-password"
+                      required={!deviceKey()}
+                    />
                   </label>
                   <button type="submit">RFOF-Phrase einsehen</button>
                 </form>
