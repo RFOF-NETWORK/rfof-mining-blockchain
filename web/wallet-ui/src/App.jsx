@@ -2,9 +2,78 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { chainInfo, blocks, cells, storeCell, rentCell, proveCell, api } from "./api.js";
 import { sessionAccount, sessionToken, clearSession, deviceKey, loadWalletRecords, saveWalletRecords, decryptPhrase } from "./identity.js";
 import { generateMnemonic, mnemonicToSeed, deriveRfofAddress, encryptPhrase } from "../../../sdk/js/src/crypto.js";
+import { fetchBalances, makeQr, sendTon, sendEvm, sendSol, openSwap, scanFromVideo } from "./actions.js";
+import { AppCenter, AiHub, GamingHub, ProfileHub } from "./hub.jsx";
 import abi from "../../../sdk/abi/rfof-abi.json";
 
 let tonConnectUI = null;
+
+const SESSIONS_KEY = "rfof.sessions.v1";
+
+function loadSessions() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(SESSIONS_KEY) || "{}") || {};
+    const out = {};
+    for (const [chain, val] of Object.entries(raw)) {
+      if (typeof val === "string") {
+        out[chain] = { addr: val, saved: true, startedAt: "", hash: "", ip: "" };
+      } else if (val && val.addr) {
+        out[chain] = {
+          addr: val.addr,
+          saved: !!val.saved,
+          startedAt: val.startedAt || "",
+          hash: val.hash || "",
+          ip: val.ip || "",
+        };
+      }
+    }
+    return out;
+  } catch (err) {
+    return {};
+  }
+}
+
+let ipCache = "";
+
+async function clientIp() {
+  if (ipCache) return ipCache;
+  try {
+    const res = await fetch("https://api.ipify.org?format=json");
+    const data = await res.json();
+    ipCache = (data && data.ip) || "";
+  } catch (err) {
+    ipCache = "";
+  }
+  return ipCache;
+}
+
+async function sha256Hex(text) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+function shortHash(hash) {
+  return hash.length > 16 ? hash.slice(0, 8) + "…" + hash.slice(-4) : hash;
+}
+
+function fmtDateTime(iso) {
+  try {
+    return new Date(iso).toLocaleString("de-DE");
+  } catch (err) {
+    return iso;
+  }
+}
+
+function fmtElapsed(ms) {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  const pad = (n) => String(n).padStart(2, "0");
+  return (h > 0 ? h + ":" : "") + pad(m) + ":" + pad(s);
+}
 
 function loadTonSdk() {
   return new Promise((resolve, reject) => {
@@ -48,6 +117,22 @@ export default function App() {
   const [records, setRecords] = useState(() => loadWalletRecords());
   const [phrase, setPhrase] = useState({ "12": "", "24": "" });
   const phraseTimers = useRef({});
+  const [panel, setPanel] = useState("");
+  const [balanceRows, setBalanceRows] = useState([]);
+  const [qrImage, setQrImage] = useState("");
+  const [scanText, setScanText] = useState("");
+  const [actionMsg, setActionMsg] = useState("");
+  const [actionOk, setActionOk] = useState(true);
+  const [sending, setSending] = useState(false);
+  const [receiveAddr, setReceiveAddr] = useState("");
+  const [tab, setTab] = useState("home");
+  const [sessions, setSessions] = useState(() => loadSessions());
+  const [nowTs, setNowTs] = useState(Date.now());
+  const sessionsRef = useRef(sessions);
+  const videoRef = useRef(null);
+  const canvasRef = useRef(null);
+  const streamRef = useRef(null);
+  const scanRafRef = useRef(0);
 
   const refresh = useCallback(async () => {
     try {
@@ -127,6 +212,294 @@ export default function App() {
     setWalletMsg(text);
   }
 
+  function short(addr) {
+    return addr && addr.length > 14 ? addr.slice(0, 6) + "…" + addr.slice(-4) : addr;
+  }
+
+  function setAction(text, isError) {
+    setActionOk(!isError);
+    setActionMsg(text);
+  }
+
+  function stopScan() {
+    cancelAnimationFrame(scanRafRef.current);
+    if (streamRef.current) {
+      for (const track of streamRef.current.getTracks()) track.stop();
+      streamRef.current = null;
+    }
+    if (videoRef.current) videoRef.current.srcObject = null;
+  }
+
+  useEffect(() => () => stopScan(), []);
+
+  useEffect(() => () => stopScan(), []);
+
+  useEffect(() => {
+    const t = setInterval(() => setNowTs(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  useEffect(() => {
+    const store = loadSessions();
+    if (store.ton && store.ton.saved && store.ton.addr) {
+      loadTonSdk()
+        .then(() => {
+          if (!tonConnectUI) {
+            tonConnectUI = new window.TonConnectUI.TonConnectUI({
+              manifestUrl: new URL("../../tonconnect-manifest.json", window.location.href).toString(),
+            });
+            tonConnectUI.onStatusChange((wallet) => {
+              const addr = wallet && wallet.account ? wallet.account.address : "";
+              setTonAddress(addr);
+              if (addr) {
+                touchSession("ton", addr, false);
+                setConnectMsg("TON-Session wiederhergestellt: " + short(addr));
+              }
+            });
+          }
+        })
+        .catch(() => {});
+    }
+    if (store.evm && store.evm.saved && store.evm.addr && window.ethereum) {
+      window.ethereum
+        .request({ method: "eth_accounts" })
+        .then((accs) => {
+          if (accs && accs[0]) {
+            setEvmAddress(accs[0]);
+            touchSession("evm", accs[0], false);
+            setConnectMsg("Web3-Session wiederhergestellt: " + short(accs[0]));
+          }
+        })
+        .catch(() => {});
+    }
+    if (store.sol && store.sol.saved && store.sol.addr) {
+      const provider = (window.phantom && window.phantom.solana) || window.solana;
+      if (provider && provider.connect) {
+        provider
+          .connect({ onlyIfTrusted: true })
+          .then((res) => {
+            const pk = (res && res.publicKey) || provider.publicKey;
+            if (pk) {
+              setSolAddress(pk.toString());
+              touchSession("sol", pk.toString(), false);
+              setConnectMsg("Solana-Session wiederhergestellt.");
+            }
+          })
+          .catch(() => {});
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!session) return;
+    let startedAt = sessionStorage.getItem("rfof.offchain.loginat");
+    if (!startedAt) {
+      startedAt = new Date().toISOString();
+      try {
+        sessionStorage.setItem("rfof.offchain.loginat", startedAt);
+      } catch (err) {}
+    }
+    touchSession("login", session, false, startedAt);
+  }, [session]);
+
+  function writeSessions(next) {
+    sessionsRef.current = next;
+    setSessions(next);
+    try {
+      localStorage.setItem(SESSIONS_KEY, JSON.stringify(next));
+    } catch (err) {}
+  }
+
+  async function touchSession(chain, addr, fresh, startedAtOverride) {
+    if (!addr) return;
+    const cur = sessionsRef.current[chain];
+    const startedAt =
+      startedAtOverride ||
+      (!fresh && cur && cur.startedAt ? cur.startedAt : new Date().toISOString());
+    const entry = {
+      ...(cur || {}),
+      addr,
+      saved: cur ? cur.saved : false,
+      startedAt,
+      hash: cur && cur.startedAt === startedAt ? cur.hash : "",
+      ip: cur ? cur.ip : "",
+    };
+    writeSessions({ ...sessionsRef.current, [chain]: entry });
+    try {
+      const hash = await sha256Hex(chain + "|" + addr + "|" + startedAt);
+      const s = sessionsRef.current[chain];
+      if (s && s.startedAt === startedAt) {
+        writeSessions({ ...sessionsRef.current, [chain]: { ...s, hash } });
+      }
+    } catch (err) {}
+    const ip = await clientIp();
+    const s2 = sessionsRef.current[chain];
+    if (s2 && s2.startedAt === startedAt) {
+      writeSessions({ ...sessionsRef.current, [chain]: { ...s2, ip } });
+    }
+  }
+
+  function toggleSession(chain) {
+    const connected = { ton: tonAddress, evm: evmAddress, sol: solAddress, login: session }[chain];
+    if (chain === "login") {
+      if (connected) logout();
+      return;
+    }
+    if (connected) {
+      if (chain === "ton") disconnectTon();
+      if (chain === "evm") disconnectEvm();
+      if (chain === "sol") disconnectSol();
+      return;
+    }
+    setConnectMsg("Freigabe in der Wallet erforderlich …");
+    if (chain === "ton") connectTon();
+    if (chain === "evm") connectWeb3();
+    if (chain === "sol") connectSol();
+  }
+
+  function toggleSaveSession(chain) {
+    const entry = sessionsRef.current[chain];
+    if (!entry) return;
+    writeSessions({ ...sessionsRef.current, [chain]: { ...entry, saved: !entry.saved } });
+    setConnectMsg(
+      entry.saved
+        ? "Session-Speicherung entfernt."
+        : "Session gespeichert — wird beim nächsten Login wiederhergestellt."
+    );
+  }
+
+  async function showPanel(name) {
+    stopScan();
+    setScanText("");
+    setQrImage("");
+    setActionMsg("");
+    setPanel(name);
+    if (name === "balance") {
+      setBalanceRows([]);
+      try {
+        setBalanceRows(await fetchBalances({ ton: tonAddress, evm: evmAddress, sol: solAddress }));
+      } catch (err) {
+        setAction("Saldenabruf fehlgeschlagen: " + err.message, true);
+      }
+    }
+    if (name === "receive") {
+      const addr = tonAddress || evmAddress || solAddress || rfofAddressFor("12");
+      if (addr) {
+        setReceiveAddr(addr);
+        try {
+          setQrImage(await makeQr(addr));
+        } catch (err) {
+          setAction("QR-Fehler: " + err.message, true);
+        }
+      }
+    }
+    if (name === "scan") {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+        streamRef.current = stream;
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          await videoRef.current.play();
+        }
+        const tick = () => {
+          if (!streamRef.current) return;
+          const text = scanFromVideo(videoRef.current, canvasRef.current);
+          if (text) {
+            stopScan();
+            setScanText(text);
+            setAction("QR erkannt: " + text);
+            return;
+          }
+          scanRafRef.current = requestAnimationFrame(tick);
+        };
+        scanRafRef.current = requestAnimationFrame(tick);
+      } catch (err) {
+        setAction("Kamera nicht verfügbar: " + err.message, true);
+      }
+    }
+  }
+
+  function rfofAddressFor(words) {
+    return (records[words] && records[words].address) || (words === "12" ? identity.rfof12 : identity.rfof24) || "";
+  }
+
+  async function disconnectTon() {
+    if (tonConnectUI) {
+      try {
+        await tonConnectUI.disconnect();
+      } catch (err) {}
+    }
+    setTonAddress("");
+    setConnectMsg("TON getrennt.");
+  }
+
+  function disconnectEvm() {
+    setEvmAddress("");
+    setConnectMsg("Web3 getrennt (Provider bleibt installiert).");
+  }
+
+  async function disconnectSol() {
+    const provider = (window.phantom && window.phantom.solana) || window.solana;
+    if (provider && provider.disconnect) {
+      try {
+        await provider.disconnect();
+      } catch (err) {}
+    }
+    setSolAddress("");
+    setConnectMsg("Solana getrennt.");
+  }
+
+  async function copyText(text, label) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setAction(label + " kopiert.");
+    } catch (err) {
+      setAction("Kopieren fehlgeschlagen — bitte manuell markieren.", true);
+    }
+  }
+
+  async function onSend(event) {
+    event.preventDefault();
+    const data = Object.fromEntries(new FormData(event.target).entries());
+    const chainKey = data.chain;
+    const to = data.to.trim();
+    const amount = data.amount.trim();
+    if (!to || !amount) {
+      setAction("Adresse und Betrag angeben.", true);
+      return;
+    }
+    const jobs = {
+      ton: () => sendTon(tonConnectUI, to, amount),
+      evm: () => sendEvm(evmAddress, to, amount),
+      sol: () => sendSol((window.phantom && window.phantom.solana) || window.solana, solAddress, to, amount),
+    };
+    if (!jobs[chainKey]) {
+      setAction("Kette nicht verbunden.", true);
+      return;
+    }
+    setSending(true);
+    setAction("Warte auf Bestätigung in der Wallet …");
+    try {
+      const res = await jobs[chainKey]();
+      setAction("Transaktion gesendet: " + (res && res.hash ? res.hash : res));
+    } catch (err) {
+      setAction("Senden fehlgeschlagen: " + (err.message || err), true);
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function onReceiveChain(event) {
+    const addr = event.target.value;
+    if (!addr) return;
+    setReceiveAddr(addr);
+    try {
+      setQrImage(await makeQr(addr));
+    } catch (err) {
+      setAction("QR-Fehler: " + err.message, true);
+    }
+  }
+
   async function connectTon() {
     if (tonAddress) {
       setConnectMsg("TON bereits verbunden: " + tonAddress);
@@ -139,7 +512,12 @@ export default function App() {
           manifestUrl: new URL("../../tonconnect-manifest.json", window.location.href).toString(),
         });
         tonConnectUI.onStatusChange((wallet) => {
-          setTonAddress(wallet ? wallet.account.address : "");
+          const addr = wallet && wallet.account ? wallet.account.address : "";
+          setTonAddress(addr);
+          if (addr) {
+            touchSession("ton", addr, true);
+            setConnectMsg("TON verbunden: " + addr);
+          }
         });
       }
       setConnectMsg("TON Connect geöffnet - Wallet im Modal auswählen …");
@@ -161,7 +539,15 @@ export default function App() {
     try {
       const accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
       setEvmAddress(accounts[0] || "");
+      if (accounts[0]) touchSession("evm", accounts[0], true);
       setConnectMsg("Web3 verbunden: " + (accounts[0] || ""));
+      if (!window.ethereum._rfofBound) {
+        window.ethereum._rfofBound = true;
+        window.ethereum.on?.("accountsChanged", (accs) => {
+          setEvmAddress(accs[0] || "");
+          if (accs[0]) setConnectMsg("Web3-Konto gewechselt: " + short(accs[0]));
+        });
+      }
     } catch (err) {
       setConnectMsg("Web3-Verbindung abgelehnt: " + (err.message || err.code), true);
     }
@@ -179,7 +565,9 @@ export default function App() {
     }
     try {
       const res = await provider.connect();
-      setSolAddress((res.publicKey || provider.publicKey).toString());
+      const pk = (res.publicKey || provider.publicKey).toString();
+      setSolAddress(pk);
+      touchSession("sol", pk, true);
       setConnectMsg("Solana verbunden.");
     } catch (err) {
       setConnectMsg("Solana-Verbindung abgelehnt: " + (err.message || err.code), true);
@@ -303,14 +691,29 @@ export default function App() {
       <header>
         <div className="topbar">
           <div className="topbar-left">
-            <button className="connect-btn ton" type="button" onClick={connectTon}>
-              <b>TON</b>&nbsp;Connect
+            <button
+              className={tonAddress ? "connect-btn ton connected" : "connect-btn ton"}
+              type="button"
+              title={tonAddress ? "Klicken zum Trennen" : "TON-Wallet verbinden"}
+              onClick={() => (tonAddress ? disconnectTon() : connectTon())}
+            >
+              <b>TON</b>&nbsp;{tonAddress ? "✓ " + short(tonAddress) : "Connect"}
             </button>
-            <button className="connect-btn web3" type="button" onClick={connectWeb3}>
-              <b>Web3</b>&nbsp;/ MetaMask
+            <button
+              className={evmAddress ? "connect-btn web3 connected" : "connect-btn web3"}
+              type="button"
+              title={evmAddress ? "Klicken zum Trennen" : "EVM-Wallet verbinden (MetaMask oder Phantom)"}
+              onClick={() => (evmAddress ? disconnectEvm() : connectWeb3())}
+            >
+              <b>Web3</b>&nbsp;{evmAddress ? "✓ " + short(evmAddress) : "/ MetaMask"}
             </button>
-            <button className="connect-btn solana" type="button" onClick={connectSol}>
-              <b>Solana</b>&nbsp;/ Phantom
+            <button
+              className={solAddress ? "connect-btn solana connected" : "connect-btn solana"}
+              type="button"
+              title={solAddress ? "Klicken zum Trennen" : "Solana-Wallet verbinden (Phantom)"}
+              onClick={() => (solAddress ? disconnectSol() : connectSol())}
+            >
+              <b>Solana</b>&nbsp;{solAddress ? "✓ " + short(solAddress) : "/ Phantom"}
             </button>
           </div>
           <div className="topbar-right">
@@ -364,6 +767,67 @@ export default function App() {
             <div className="block">
               SOL: <b>{solAddress || "nicht verbunden"}</b>
             </div>
+            <h3>Sessions (wie in Tonkeeper)</h3>
+            {Object.keys(sessions).length === 0 && (
+              <div className="block muted">
+                Noch keine Session — oben links mit TON, Web3 oder Solana verbinden.
+              </div>
+            )}
+            {Object.entries(sessions).map(([chain, entry]) => {
+              const labels = {
+                ton: "TON Connect",
+                evm: "Web3 (EVM)",
+                sol: "Solana",
+                login: "Login-Session (Node)",
+              };
+              const addr = { ton: tonAddress, evm: evmAddress, sol: solAddress, login: session }[chain];
+              const elapsed = entry.startedAt
+                ? fmtElapsed(nowTs - new Date(entry.startedAt).getTime())
+                : "";
+              return (
+                <div className="session-row" key={chain}>
+                  <div className="session-info">
+                    <span className="session-name">
+                      {labels[chain] || chain}: <b>{addr ? (chain === "login" ? addr : short(addr)) : "aus"}</b>
+                      {entry.saved && <span className="session-saved"> · gespeichert</span>}
+                    </span>
+                    <span className="session-meta">
+                      {entry.startedAt
+                        ? "aktiv seit " + fmtDateTime(entry.startedAt) + " · ⏱ " + (elapsed || "…")
+                        : "Zeitstempel folgt bei der nächsten Freigabe"}
+                      {entry.hash ? " · hash " + shortHash(entry.hash) : ""}
+                      {entry.ip ? " · IP " + entry.ip : ""}
+                    </span>
+                  </div>
+                  <label
+                    className="switch"
+                    title={chain === "login" ? "Abmelden" : "Aktivieren fordert Freigabe in der Wallet an (z. B. Tonkeeper)"}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={!!addr}
+                      onChange={() => toggleSession(chain)}
+                    />
+                    <span className="slider" />
+                  </label>
+                  {chain !== "login" && (
+                    <button
+                      className={entry.saved ? "session-save saved" : "session-save"}
+                      type="button"
+                      title="Session mit + speichern (wird beim nächsten Login wiederhergestellt) bzw. Speicherung entfernen"
+                      onClick={() => toggleSaveSession(chain)}
+                    >
+                      {entry.saved ? "✓" : "+"}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+            <div className="block muted">
+              Sessions erscheinen erst, wenn sie entstanden sind — über die Connect-Buttons (TON / Web3 / Solana) oder den Login.
+              Schalter an = Freigabe in der Wallet anfordern (Tonkeeper/MetaMask/Phantom), aus = trennen. Mit + bleibt die
+              Session gespeichert und wird beim nächsten Login automatisch wiederhergestellt.
+            </div>
             {(!records["12"] || !records["24"]) && (
               <div className="phrase-block">
                 <h3>RFOF-Wallet erzeugen</h3>
@@ -404,6 +868,8 @@ export default function App() {
           </section>
         )}
 
+        {tab === "home" && (
+        <>
         <section className="card">
           <h2>Wallet-Adressen</h2>
           <div className="block">
@@ -416,10 +882,139 @@ export default function App() {
             ["EVM (ETH)", evmAddress],
             ["SOL", solAddress],
           ].map(([name, value]) => (
-            <div className="block" key={name}>
-              {name}: <b>{value || "nicht verbunden"}</b>
+            <div className="block addr-row" key={name}>
+              <span>
+                {name}: <b>{value || "nicht verbunden"}</b>
+              </span>
+              {value && (
+                <button className="copy-btn" type="button" title="Adresse kopieren" onClick={() => copyText(value, name)}>
+                  Kopieren
+                </button>
+              )}
             </div>
           ))}
+          <div className="target-row">
+            {[
+              ["balance", "Balance"],
+              ["send", "Senden"],
+              ["receive", "Empfangen"],
+              ["scan", "QR-Scan"],
+              ["swap", "Swap"],
+            ].map(([key, label]) => (
+              <button
+                className={panel === key ? "target-btn active" : "target-btn"}
+                type="button"
+                key={key}
+                onClick={() => (panel === key ? setPanel("") : showPanel(key))}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {panel === "balance" && (
+            <div className="action-panel">
+              <div className="panel-head">
+                <h3>Balance (Mainnet, öffentliche APIs)</h3>
+                <button className="panel-close" type="button" title="Panel schließen" onClick={() => setPanel("")}>✕</button>
+              </div>
+              {balanceRows.length === 0 && <div className="block muted">Lade Salden …</div>}
+              {balanceRows.map(([name, value]) => (
+                <div className="block" key={name}>
+                  {name}: <b>{value || "…"}</b>
+                </div>
+              ))}
+              {!tonAddress && !evmAddress && !solAddress && (
+                <div className="block muted">Keine Chain verbunden — oben verbinden.</div>
+              )}
+              <button className="refresh-btn" type="button" onClick={() => showPanel("balance")}>Aktualisieren</button>
+            </div>
+          )}
+          {panel === "send" && (
+            <div className="action-panel">
+              <div className="panel-head">
+                <h3>Senden</h3>
+                <button className="panel-close" type="button" title="Panel schließen" onClick={() => setPanel("")}>✕</button>
+              </div>
+              <form onSubmit={onSend}>
+                <label>
+                  Kette
+                  <select name="chain" defaultValue="ton">
+                    <option value="ton" disabled={!tonAddress}>TON (TonConnect)</option>
+                    <option value="evm" disabled={!evmAddress}>EVM (MetaMask)</option>
+                    <option value="sol" disabled={!solAddress}>SOL (Phantom)</option>
+                  </select>
+                </label>
+                <label>
+                  Empfänger-Adresse
+                  <input name="to" autoComplete="off" placeholder="Adresse einfügen oder QR scannen" />
+                </label>
+                <label>
+                  Betrag
+                  <input name="amount" inputMode="decimal" placeholder="z. B. 0.1" />
+                </label>
+                <button type="submit" disabled={sending}>{sending ? "Warte auf Wallet …" : "Transaktion signieren & senden"}</button>
+              </form>
+              <div className="block muted">RFOF-Transfers folgen mit dem Prototyp-Ledger (OpTransfer).</div>
+            </div>
+          )}
+          {panel === "receive" && (
+            <div className="action-panel">
+              <div className="panel-head">
+                <h3>Empfangen</h3>
+                <button className="panel-close" type="button" title="Panel schließen" onClick={() => setPanel("")}>✕</button>
+              </div>
+              <label>
+                Adresse
+                <select defaultValue="" onChange={onReceiveChain}>
+                  <option value="" disabled>Adresse wählen</option>
+                  {rfofAddressFor("12") && <option value={rfofAddressFor("12")}>RFOF (12 W)</option>}
+                  {rfofAddressFor("24") && <option value={rfofAddressFor("24")}>RFOF (24 W)</option>}
+                  {tonAddress && <option value={tonAddress}>TON</option>}
+                  {evmAddress && <option value={evmAddress}>EVM (ETH)</option>}
+                  {solAddress && <option value={solAddress}>SOL</option>}
+                </select>
+              </label>
+              {receiveAddr && (
+                <div className="block addr-row">
+                  <span><b>{short(receiveAddr)}</b></span>
+                  <button className="copy-btn" type="button" onClick={() => copyText(receiveAddr, "Adresse")}>Kopieren</button>
+                </div>
+              )}
+              {qrImage && (
+                <div className="qr-box">
+                  <img src={qrImage} alt="QR-Code der Empfangsadresse" width="220" height="220" />
+                </div>
+              )}
+            </div>
+          )}
+          {panel === "scan" && (
+            <div className="action-panel">
+              <div className="panel-head">
+                <h3>QR-Scan (Kamera)</h3>
+                <button className="panel-close" type="button" title="Panel schließen" onClick={() => setPanel("")}>✕</button>
+              </div>
+              <div className="block muted">Kamera aktiv — QR ins Bild halten.</div>
+              <video ref={videoRef} className="scan-video" muted playsInline />
+              <canvas ref={canvasRef} className="scan-canvas" />
+              <button type="button" onClick={stopScan}>Scan beenden</button>
+            </div>
+          )}
+          {panel === "swap" && (
+            <div className="action-panel">
+              <div className="panel-head">
+                <h3>Swap (DEX-Integration)</h3>
+                <button className="panel-close" type="button" title="Panel schließen" onClick={() => setPanel("")}>✕</button>
+              </div>
+              <div className="target-row">
+                <button type="button" onClick={() => openSwap("ton")} disabled={!tonAddress}>TON → STON.fi</button>
+                <button type="button" onClick={() => openSwap("evm")} disabled={!evmAddress}>ETH → Uniswap</button>
+                <button type="button" onClick={() => openSwap("sol")} disabled={!solAddress}>SOL → Jupiter</button>
+              </div>
+              <div className="block muted">Öffnet die DEX in neuem Tab; In-App-Routing folgt.</div>
+            </div>
+          )}
+          {scanText && <div className="block">Gescannt: <b>{scanText}</b></div>}
+          {actionMsg && <div className={actionOk ? "result ok" : "result err"}>{actionMsg}</div>}
           {walletMsg && <div className={walletOk ? "result ok" : "result err"}>{walletMsg}</div>}
         </section>
 
@@ -500,6 +1095,9 @@ export default function App() {
           ))}
         </section>
 
+        </>
+        )}
+        {tab === "docs" && (
         <section className="card docs">
           <h2>API &amp; Docs</h2>
           <p className="docs-hint">
@@ -541,13 +1139,53 @@ export default function App() {
           </form>
           {docsResult && <pre className={docsOk ? "docs-result ok" : "docs-result err"}>{docsResult}</pre>}
         </section>
-
+        )}
+        {tab === "home" && (
         <section className="card">
           <h2>Status</h2>
           <div className={ok ? "result ok" : "result err"}>
             {message || "bereit"}
           </div>
         </section>
+        )}
+        {tab === "appcenter" && <AppCenter accountKey={session || identity.account} />}
+        {tab === "ai" && <AiHub />}
+        {tab === "gaming" && <GamingHub />}
+        {tab === "profile" && (
+          <ProfileHub
+            account={session || identity.account}
+            maskName={identity.account}
+            rfof12={rfof12}
+            rfof24={rfof24}
+            ton={tonAddress}
+            evm={evmAddress}
+            sol={solAddress}
+            ok={ok}
+            info={info}
+            phraseStatus={{ "12": !!(records["12"] || identity.rfof12), "24": !!(records["24"] || identity.rfof24) }}
+            hasDeviceKey={!!deviceKey()}
+          />
+        )}
+        <nav className="bottom-nav">
+          {[
+            ["appcenter", "🧩", "App Center"],
+            ["home", "🏠", "Home"],
+            ["ai", "🤖", "AI"],
+            ["gaming", "🎮", "Gaming Hub"],
+            ["profile", "👤", "Profil"],
+            ["docs", "📄", "Docs"],
+          ].map(([key, icon, label]) => (
+            <button
+              key={key}
+              type="button"
+              className={tab === key ? "nav-btn active" : "nav-btn"}
+              onClick={() => setTab(key)}
+            >
+              <span className="nav-icon">{icon}</span>
+              <span className="nav-label">{label}</span>
+            </button>
+          ))}
+        </nav>
       </main>
       <footer>RFOF Mining-Blockchain — PoWS-Prototyp (Proof of Work &amp; Stake)</footer>
     </>
