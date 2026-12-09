@@ -10,12 +10,69 @@ let tonConnectUI = null;
 
 const SESSIONS_KEY = "rfof.sessions.v1";
 
-function loadSavedSessions() {
+function loadSessions() {
   try {
-    return JSON.parse(localStorage.getItem(SESSIONS_KEY) || "{}") || {};
+    const raw = JSON.parse(localStorage.getItem(SESSIONS_KEY) || "{}") || {};
+    const out = {};
+    for (const [chain, val] of Object.entries(raw)) {
+      if (typeof val === "string") {
+        out[chain] = { addr: val, saved: true, startedAt: "", hash: "", ip: "" };
+      } else if (val && val.addr) {
+        out[chain] = {
+          addr: val.addr,
+          saved: !!val.saved,
+          startedAt: val.startedAt || "",
+          hash: val.hash || "",
+          ip: val.ip || "",
+        };
+      }
+    }
+    return out;
   } catch (err) {
     return {};
   }
+}
+
+let ipCache = "";
+
+async function clientIp() {
+  if (ipCache) return ipCache;
+  try {
+    const res = await fetch("https://api.ipify.org?format=json");
+    const data = await res.json();
+    ipCache = (data && data.ip) || "";
+  } catch (err) {
+    ipCache = "";
+  }
+  return ipCache;
+}
+
+async function sha256Hex(text) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+function shortHash(hash) {
+  return hash.length > 16 ? hash.slice(0, 8) + "…" + hash.slice(-4) : hash;
+}
+
+function fmtDateTime(iso) {
+  try {
+    return new Date(iso).toLocaleString("de-DE");
+  } catch (err) {
+    return iso;
+  }
+}
+
+function fmtElapsed(ms) {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  const pad = (n) => String(n).padStart(2, "0");
+  return (h > 0 ? h + ":" : "") + pad(m) + ":" + pad(s);
 }
 
 function loadTonSdk() {
@@ -69,7 +126,9 @@ export default function App() {
   const [sending, setSending] = useState(false);
   const [receiveAddr, setReceiveAddr] = useState("");
   const [tab, setTab] = useState("home");
-  const [savedSessions, setSavedSessions] = useState(() => loadSavedSessions());
+  const [sessions, setSessions] = useState(() => loadSessions());
+  const [nowTs, setNowTs] = useState(Date.now());
+  const sessionsRef = useRef(sessions);
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
   const streamRef = useRef(null);
@@ -173,9 +232,16 @@ export default function App() {
 
   useEffect(() => () => stopScan(), []);
 
+  useEffect(() => () => stopScan(), []);
+
   useEffect(() => {
-    const saved = loadSavedSessions();
-    if (saved.ton) {
+    const t = setInterval(() => setNowTs(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  useEffect(() => {
+    const store = loadSessions();
+    if (store.ton && store.ton.saved && store.ton.addr) {
       loadTonSdk()
         .then(() => {
           if (!tonConnectUI) {
@@ -185,24 +251,28 @@ export default function App() {
             tonConnectUI.onStatusChange((wallet) => {
               const addr = wallet && wallet.account ? wallet.account.address : "";
               setTonAddress(addr);
-              if (addr) setConnectMsg("TON-Session wiederhergestellt: " + short(addr));
+              if (addr) {
+                touchSession("ton", addr, false);
+                setConnectMsg("TON-Session wiederhergestellt: " + short(addr));
+              }
             });
           }
         })
         .catch(() => {});
     }
-    if (saved.evm && window.ethereum) {
+    if (store.evm && store.evm.saved && store.evm.addr && window.ethereum) {
       window.ethereum
         .request({ method: "eth_accounts" })
         .then((accs) => {
           if (accs && accs[0]) {
             setEvmAddress(accs[0]);
+            touchSession("evm", accs[0], false);
             setConnectMsg("Web3-Session wiederhergestellt: " + short(accs[0]));
           }
         })
         .catch(() => {});
     }
-    if (saved.sol) {
+    if (store.sol && store.sol.saved && store.sol.addr) {
       const provider = (window.phantom && window.phantom.solana) || window.solana;
       if (provider && provider.connect) {
         provider
@@ -211,6 +281,7 @@ export default function App() {
             const pk = (res && res.publicKey) || provider.publicKey;
             if (pk) {
               setSolAddress(pk.toString());
+              touchSession("sol", pk.toString(), false);
               setConnectMsg("Solana-Session wiederhergestellt.");
             }
           })
@@ -219,11 +290,53 @@ export default function App() {
     }
   }, []);
 
-  function persistSaved(next) {
-    setSavedSessions(next);
+  useEffect(() => {
+    if (!session) return;
+    let startedAt = sessionStorage.getItem("rfof.offchain.loginat");
+    if (!startedAt) {
+      startedAt = new Date().toISOString();
+      try {
+        sessionStorage.setItem("rfof.offchain.loginat", startedAt);
+      } catch (err) {}
+    }
+    touchSession("login", session, false, startedAt);
+  }, [session]);
+
+  function writeSessions(next) {
+    sessionsRef.current = next;
+    setSessions(next);
     try {
       localStorage.setItem(SESSIONS_KEY, JSON.stringify(next));
     } catch (err) {}
+  }
+
+  async function touchSession(chain, addr, fresh, startedAtOverride) {
+    if (!addr) return;
+    const cur = sessionsRef.current[chain];
+    const startedAt =
+      startedAtOverride ||
+      (!fresh && cur && cur.startedAt ? cur.startedAt : new Date().toISOString());
+    const entry = {
+      ...(cur || {}),
+      addr,
+      saved: cur ? cur.saved : false,
+      startedAt,
+      hash: cur && cur.startedAt === startedAt ? cur.hash : "",
+      ip: cur ? cur.ip : "",
+    };
+    writeSessions({ ...sessionsRef.current, [chain]: entry });
+    try {
+      const hash = await sha256Hex(chain + "|" + addr + "|" + startedAt);
+      const s = sessionsRef.current[chain];
+      if (s && s.startedAt === startedAt) {
+        writeSessions({ ...sessionsRef.current, [chain]: { ...s, hash } });
+      }
+    } catch (err) {}
+    const ip = await clientIp();
+    const s2 = sessionsRef.current[chain];
+    if (s2 && s2.startedAt === startedAt) {
+      writeSessions({ ...sessionsRef.current, [chain]: { ...s2, ip } });
+    }
   }
 
   function toggleSession(chain) {
@@ -233,9 +346,6 @@ export default function App() {
       return;
     }
     if (connected) {
-      const next = { ...savedSessions };
-      delete next[chain];
-      persistSaved(next);
       if (chain === "ton") disconnectTon();
       if (chain === "evm") disconnectEvm();
       if (chain === "sol") disconnectSol();
@@ -248,17 +358,14 @@ export default function App() {
   }
 
   function toggleSaveSession(chain) {
-    const addr = { ton: tonAddress, evm: evmAddress, sol: solAddress }[chain];
-    const next = { ...savedSessions };
-    if (addr && !next[chain]) {
-      next[chain] = addr;
-      persistSaved(next);
-      setConnectMsg("Session gespeichert — wird beim nächsten Login wiederhergestellt.");
-    } else {
-      delete next[chain];
-      persistSaved(next);
-      setConnectMsg("Session-Speicherung entfernt.");
-    }
+    const entry = sessionsRef.current[chain];
+    if (!entry) return;
+    writeSessions({ ...sessionsRef.current, [chain]: { ...entry, saved: !entry.saved } });
+    setConnectMsg(
+      entry.saved
+        ? "Session-Speicherung entfernt."
+        : "Session gespeichert — wird beim nächsten Login wiederhergestellt."
+    );
   }
 
   async function showPanel(name) {
@@ -408,6 +515,7 @@ export default function App() {
           const addr = wallet && wallet.account ? wallet.account.address : "";
           setTonAddress(addr);
           if (addr) {
+            touchSession("ton", addr, true);
             setConnectMsg("TON verbunden: " + addr);
           }
         });
@@ -431,6 +539,7 @@ export default function App() {
     try {
       const accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
       setEvmAddress(accounts[0] || "");
+      if (accounts[0]) touchSession("evm", accounts[0], true);
       setConnectMsg("Web3 verbunden: " + (accounts[0] || ""));
       if (!window.ethereum._rfofBound) {
         window.ethereum._rfofBound = true;
@@ -456,7 +565,9 @@ export default function App() {
     }
     try {
       const res = await provider.connect();
-      setSolAddress((res.publicKey || provider.publicKey).toString());
+      const pk = (res.publicKey || provider.publicKey).toString();
+      setSolAddress(pk);
+      touchSession("sol", pk, true);
       setConnectMsg("Solana verbunden.");
     } catch (err) {
       setConnectMsg("Solana-Verbindung abgelehnt: " + (err.message || err.code), true);
@@ -656,46 +767,66 @@ export default function App() {
             <div className="block">
               SOL: <b>{solAddress || "nicht verbunden"}</b>
             </div>
-            <h3>Sessions (an/aus)</h3>
-            {[
-              ["ton", "TON Connect", tonAddress],
-              ["evm", "Web3 (EVM)", evmAddress],
-              ["sol", "Solana", solAddress],
-              ["login", "Login-Session (Node)", session],
-            ].map(([chain, label, addr]) => (
-              <div className="session-row" key={chain}>
-                <span className="session-name">
-                  {label}: <b>{addr ? (chain === "login" ? addr : short(addr)) : "aus"}</b>
-                  {chain !== "login" && savedSessions[chain] && (
-                    <span className="session-saved"> · gespeichert</span>
-                  )}
-                </span>
-                <label
-                  className="switch"
-                  title={chain === "login" ? "Abmelden" : "Aktivieren fordert Freigabe in der Wallet an (z. B. Tonkeeper)"}
-                >
-                  <input
-                    type="checkbox"
-                    checked={!!addr}
-                    onChange={() => toggleSession(chain)}
-                  />
-                  <span className="slider" />
-                </label>
-                {chain !== "login" && (
-                  <button
-                    className={savedSessions[chain] ? "session-save saved" : "session-save"}
-                    type="button"
-                    title="Session mit + speichern (wird beim nächsten Login wiederhergestellt) bzw. Speicherung entfernen"
-                    onClick={() => toggleSaveSession(chain)}
-                  >
-                    {savedSessions[chain] ? "✓" : "+"}
-                  </button>
-                )}
+            <h3>Sessions (wie in Tonkeeper)</h3>
+            {Object.keys(sessions).length === 0 && (
+              <div className="block muted">
+                Noch keine Session — oben links mit TON, Web3 oder Solana verbinden.
               </div>
-            ))}
+            )}
+            {Object.entries(sessions).map(([chain, entry]) => {
+              const labels = {
+                ton: "TON Connect",
+                evm: "Web3 (EVM)",
+                sol: "Solana",
+                login: "Login-Session (Node)",
+              };
+              const addr = { ton: tonAddress, evm: evmAddress, sol: solAddress, login: session }[chain];
+              const elapsed = entry.startedAt
+                ? fmtElapsed(nowTs - new Date(entry.startedAt).getTime())
+                : "";
+              return (
+                <div className="session-row" key={chain}>
+                  <div className="session-info">
+                    <span className="session-name">
+                      {labels[chain] || chain}: <b>{addr ? (chain === "login" ? addr : short(addr)) : "aus"}</b>
+                      {entry.saved && <span className="session-saved"> · gespeichert</span>}
+                    </span>
+                    <span className="session-meta">
+                      {entry.startedAt
+                        ? "aktiv seit " + fmtDateTime(entry.startedAt) + " · ⏱ " + (elapsed || "…")
+                        : "Zeitstempel folgt bei der nächsten Freigabe"}
+                      {entry.hash ? " · hash " + shortHash(entry.hash) : ""}
+                      {entry.ip ? " · IP " + entry.ip : ""}
+                    </span>
+                  </div>
+                  <label
+                    className="switch"
+                    title={chain === "login" ? "Abmelden" : "Aktivieren fordert Freigabe in der Wallet an (z. B. Tonkeeper)"}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={!!addr}
+                      onChange={() => toggleSession(chain)}
+                    />
+                    <span className="slider" />
+                  </label>
+                  {chain !== "login" && (
+                    <button
+                      className={entry.saved ? "session-save saved" : "session-save"}
+                      type="button"
+                      title="Session mit + speichern (wird beim nächsten Login wiederhergestellt) bzw. Speicherung entfernen"
+                      onClick={() => toggleSaveSession(chain)}
+                    >
+                      {entry.saved ? "✓" : "+"}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
             <div className="block muted">
-              Schalter an = Freigabe in der Wallet anfordern (Tonkeeper/MetaMask/Phantom). Schalter aus = Session trennen.
-              Mit + bleibt die Session gespeichert und wird beim nächsten Login automatisch wiederhergestellt.
+              Sessions erscheinen erst, wenn sie entstanden sind — über die Connect-Buttons (TON / Web3 / Solana) oder den Login.
+              Schalter an = Freigabe in der Wallet anfordern (Tonkeeper/MetaMask/Phantom), aus = trennen. Mit + bleibt die
+              Session gespeichert und wird beim nächsten Login automatisch wiederhergestellt.
             </div>
             {(!records["12"] || !records["24"]) && (
               <div className="phrase-block">
