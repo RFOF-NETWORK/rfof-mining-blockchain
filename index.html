@@ -1301,6 +1301,11 @@
         setHint(cfg.name + "-Login: erst die Client-ID bzw. Bot-ID in index.html (OAUTH_CONFIG) hinterlegen.", "err");
         return;
       }
+      const popup = window.open("about:blank", "rfof-oauth", "popup,width=480,height=640");
+      if (!popup) {
+        setHint("Popup blockiert - bitte Popups für diese Seite erlauben.", "err");
+        return;
+      }
       const url = new URL(cfg.authUrl);
       const state = provider + "." + b64urlEncode(crypto.getRandomValues(new Uint8Array(16)));
       const pkce = { state };
@@ -1324,23 +1329,19 @@
       } else if (provider === "telegram") {
         pkce.flow = "telegram";
       }
+      sessionStorage.setItem(OAUTH_STATE_KEY + provider, JSON.stringify(pkce));
       if (pkce.flow === "pkce") {
         pkcePair().then(({ verifier, challenge }) => {
           pkce.verifier = verifier;
           sessionStorage.setItem(OAUTH_STATE_KEY + provider, JSON.stringify(pkce));
           url.searchParams.set("code_challenge", challenge);
           url.searchParams.set("code_challenge_method", "S256");
-          window.open(url.toString(), "rfof-oauth", "popup,width=480,height=640");
+          popup.location.replace(url.toString());
         });
         setHint(cfg.name + "-Login geöffnet (echter Provider-Login mit PKCE) ...");
         return;
       }
-      sessionStorage.setItem(OAUTH_STATE_KEY + provider, JSON.stringify(pkce));
-      const popup = window.open(url.toString(), "rfof-oauth", "popup,width=480,height=640");
-      if (!popup) {
-        setHint("Popup blockiert - bitte Popups für diese Seite erlauben.", "err");
-        return;
-      }
+      popup.location.replace(url.toString());
       setHint(cfg.name + "-Login geöffnet - Account im Popup auswählen ...");
     }
 
