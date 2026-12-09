@@ -47,6 +47,7 @@ liegen als **inhaltadressierbare Cells** (BOC-Format, TON-inspiriert).
   │   ✅ an/aus-Schalter (an = Freigabe in der Wallet)     │
   │   ✅ "+" speichert, Auto-Wiederherstellung beim Login  │
   │   ✅ Zeitstempel, ⏱ Stoppuhr, Hash, IP je Balken      │
+  │   ✅ Session-Token nur via sessionStorage, nie in URLs │
   │────────────────────────────────────────────────────────│
   │  Wallet-Adressen                                       │
   │   ✅ RFOF (12 W)  rfof1q…   (BIP39, Settings-reveal)   │
@@ -595,6 +596,29 @@ TEE-Integritätsnachweise von Cocoon als Richtung für den
 Verfügbarkeitsbeweis (PoST) jenseits der Seed-Challenge, (4) gocoon als
 Go-Bibliothek für die Node.
 
+
+### App-Center-Standard-Apps (Quellen-Mapping)
+
+Jede vorinstallierte App im Wallet-App-Center stammt aus einem Link in
+dieser README oder aus den Swap-Buttons der Wallet-UI:
+
+| App | Quelle |
+|---|---|
+| RFOF PoWS Wallet | dieses Repo (`web/wallet-ui/`) |
+| TON-Coin dApp | [RFOF-NETWORK/TON-Coin](https://github.com/RFOF-NETWORK/TON-Coin) |
+| TGRAM Launchpad | [RFOF-NETWORK/TGRAM](https://github.com/RFOF-NETWORK/TGRAM) |
+| ton.vote Governance | [orbs-network/ton-vote](https://github.com/orbs-network/ton-vote) → [ton.vote](https://ton.vote/) |
+| TON AI Agents | [agents.ton.org](https://agents.ton.org/getting-started#create-wallet) |
+| TON Docs | [NFT/SBT-Vergleich](https://docs.ton.org/contracts/standard/tokens/nft/comparison) |
+| TON API Explorer | [tonkeeper/tonapi](https://github.com/tonkeeper/tonapi) → [tonapi.io](https://tonapi.io/) |
+| DYOR.io | [DYOR.io](https://dyor.io/) (closed source, nur API) |
+| STON.fi DEX | [STON.fi](https://ston.fi/) (TON-Swap-Button) |
+| TVM Web Viewer | [ton-blockchain/tvm-web-viewer](https://github.com/ton-blockchain/tvm-web-viewer) |
+| TON Verifier | [ton-blockchain/verifier](https://github.com/ton-blockchain/verifier) → [verifier.ton.org](https://verifier.ton.org/) |
+
+Entwickler-Repos aus dieser README (tdlib, tonweb, pytonlib, TxTracer,
+sandbox, cocoon, gocoon u. a.) sind bewusst **nicht** App-Center-Einträge —
+sie sind Werkzeuge, keine dApps.
 
 ### RFOF-NETWORK/TON-Coin (Schwesterrepo: binäre TON-Verwaltung)
 
