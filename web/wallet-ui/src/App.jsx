@@ -8,6 +8,16 @@ import abi from "../../../sdk/abi/rfof-abi.json";
 
 let tonConnectUI = null;
 
+const SESSIONS_KEY = "rfof.sessions.v1";
+
+function loadSavedSessions() {
+  try {
+    return JSON.parse(localStorage.getItem(SESSIONS_KEY) || "{}") || {};
+  } catch (err) {
+    return {};
+  }
+}
+
 function loadTonSdk() {
   return new Promise((resolve, reject) => {
     if (window.TonConnectUI) return resolve();
@@ -59,6 +69,7 @@ export default function App() {
   const [sending, setSending] = useState(false);
   const [receiveAddr, setReceiveAddr] = useState("");
   const [tab, setTab] = useState("home");
+  const [savedSessions, setSavedSessions] = useState(() => loadSavedSessions());
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
   const streamRef = useRef(null);
@@ -161,6 +172,94 @@ export default function App() {
   }
 
   useEffect(() => () => stopScan(), []);
+
+  useEffect(() => {
+    const saved = loadSavedSessions();
+    if (saved.ton) {
+      loadTonSdk()
+        .then(() => {
+          if (!tonConnectUI) {
+            tonConnectUI = new window.TonConnectUI.TonConnectUI({
+              manifestUrl: new URL("../../tonconnect-manifest.json", window.location.href).toString(),
+            });
+            tonConnectUI.onStatusChange((wallet) => {
+              const addr = wallet && wallet.account ? wallet.account.address : "";
+              setTonAddress(addr);
+              if (addr) setConnectMsg("TON-Session wiederhergestellt: " + short(addr));
+            });
+          }
+        })
+        .catch(() => {});
+    }
+    if (saved.evm && window.ethereum) {
+      window.ethereum
+        .request({ method: "eth_accounts" })
+        .then((accs) => {
+          if (accs && accs[0]) {
+            setEvmAddress(accs[0]);
+            setConnectMsg("Web3-Session wiederhergestellt: " + short(accs[0]));
+          }
+        })
+        .catch(() => {});
+    }
+    if (saved.sol) {
+      const provider = (window.phantom && window.phantom.solana) || window.solana;
+      if (provider && provider.connect) {
+        provider
+          .connect({ onlyIfTrusted: true })
+          .then((res) => {
+            const pk = (res && res.publicKey) || provider.publicKey;
+            if (pk) {
+              setSolAddress(pk.toString());
+              setConnectMsg("Solana-Session wiederhergestellt.");
+            }
+          })
+          .catch(() => {});
+      }
+    }
+  }, []);
+
+  function persistSaved(next) {
+    setSavedSessions(next);
+    try {
+      localStorage.setItem(SESSIONS_KEY, JSON.stringify(next));
+    } catch (err) {}
+  }
+
+  function toggleSession(chain) {
+    const connected = { ton: tonAddress, evm: evmAddress, sol: solAddress, login: session }[chain];
+    if (chain === "login") {
+      if (connected) logout();
+      return;
+    }
+    if (connected) {
+      const next = { ...savedSessions };
+      delete next[chain];
+      persistSaved(next);
+      if (chain === "ton") disconnectTon();
+      if (chain === "evm") disconnectEvm();
+      if (chain === "sol") disconnectSol();
+      return;
+    }
+    setConnectMsg("Freigabe in der Wallet erforderlich …");
+    if (chain === "ton") connectTon();
+    if (chain === "evm") connectWeb3();
+    if (chain === "sol") connectSol();
+  }
+
+  function toggleSaveSession(chain) {
+    const addr = { ton: tonAddress, evm: evmAddress, sol: solAddress }[chain];
+    const next = { ...savedSessions };
+    if (addr && !next[chain]) {
+      next[chain] = addr;
+      persistSaved(next);
+      setConnectMsg("Session gespeichert — wird beim nächsten Login wiederhergestellt.");
+    } else {
+      delete next[chain];
+      persistSaved(next);
+      setConnectMsg("Session-Speicherung entfernt.");
+    }
+  }
 
   async function showPanel(name) {
     stopScan();
@@ -533,8 +632,6 @@ export default function App() {
         </div>
       </header>
       <main>
-        {tab === "home" && (
-        <>
         {settingsOpen && (
           <section className="card settings">
             <h2>Einstellungen · RFOF-Wallet</h2>
@@ -558,6 +655,47 @@ export default function App() {
             </div>
             <div className="block">
               SOL: <b>{solAddress || "nicht verbunden"}</b>
+            </div>
+            <h3>Sessions (an/aus)</h3>
+            {[
+              ["ton", "TON Connect", tonAddress],
+              ["evm", "Web3 (EVM)", evmAddress],
+              ["sol", "Solana", solAddress],
+              ["login", "Login-Session (Node)", session],
+            ].map(([chain, label, addr]) => (
+              <div className="session-row" key={chain}>
+                <span className="session-name">
+                  {label}: <b>{addr ? (chain === "login" ? addr : short(addr)) : "aus"}</b>
+                  {chain !== "login" && savedSessions[chain] && (
+                    <span className="session-saved"> · gespeichert</span>
+                  )}
+                </span>
+                <label
+                  className="switch"
+                  title={chain === "login" ? "Abmelden" : "Aktivieren fordert Freigabe in der Wallet an (z. B. Tonkeeper)"}
+                >
+                  <input
+                    type="checkbox"
+                    checked={!!addr}
+                    onChange={() => toggleSession(chain)}
+                  />
+                  <span className="slider" />
+                </label>
+                {chain !== "login" && (
+                  <button
+                    className={savedSessions[chain] ? "session-save saved" : "session-save"}
+                    type="button"
+                    title="Session mit + speichern (wird beim nächsten Login wiederhergestellt) bzw. Speicherung entfernen"
+                    onClick={() => toggleSaveSession(chain)}
+                  >
+                    {savedSessions[chain] ? "✓" : "+"}
+                  </button>
+                )}
+              </div>
+            ))}
+            <div className="block muted">
+              Schalter an = Freigabe in der Wallet anfordern (Tonkeeper/MetaMask/Phantom). Schalter aus = Session trennen.
+              Mit + bleibt die Session gespeichert und wird beim nächsten Login automatisch wiederhergestellt.
             </div>
             {(!records["12"] || !records["24"]) && (
               <div className="phrase-block">
@@ -599,6 +737,8 @@ export default function App() {
           </section>
         )}
 
+        {tab === "home" && (
+        <>
         <section className="card">
           <h2>Wallet-Adressen</h2>
           <div className="block">
