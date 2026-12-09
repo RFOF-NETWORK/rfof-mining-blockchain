@@ -275,3 +275,56 @@ footer {
   opacity: 0.6;
   font-size: 0.85em;
 }
+
+.target-btn.active {
+  opacity: 1;
+  border-style: solid;
+  cursor: pointer;
+  background: rgba(46, 204, 113, 0.12);
+}
+
+.action-panel {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+}
+
+.action-panel h3 {
+  margin: 0 0 8px;
+  font-size: 1em;
+}
+
+.action-panel form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.action-panel label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.9em;
+}
+
+.qr-box {
+  margin-top: 8px;
+}
+
+.qr-box img {
+  border-radius: 8px;
+  background: #fff;
+  padding: 6px;
+}
+
+.scan-video {
+  width: 100%;
+  max-width: 320px;
+  border-radius: 10px;
+  background: #000;
+}
+
+.scan-canvas {
+  display: none;
+}

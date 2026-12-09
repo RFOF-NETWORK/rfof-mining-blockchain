@@ -34,7 +34,7 @@ liegen als **inhaltadressierbare Cells** (BOC-Format, TON-inspiriert).
 ### Wallet-Panel: funktioniert jetzt vs. Ziel
 
 ```
-  ┌───────────────────────── JETZT ✅ ─────────────────────┐
+  ┌─────────────────────── JETZT ✅ ───────────────────────┐
   │  Topbar                                                │
   │  [TON Connect] [Web3/MetaMask] [Solana/Phantom]        │
   │  [⚙ Einstellungen]                    [Abmelden]       │
@@ -43,18 +43,24 @@ liegen als **inhaltadressierbare Cells** (BOC-Format, TON-inspiriert).
   │   ✅ RFOF (12 W)  rfof1q…   (BIP39, Settings-reveal)   │
   │   ✅ RFOF (24 W)  rfof1q…   (BIP39, Settings-reveal)   │
   │   ✅ TON             (TonConnect-Modal, Manifest ok)   │
-  │   ✅ EVM (ETH)       (eth_requestAccounts)             │
-  │   ✅ SOL             (Phantom connect)                 │
+  │   ✅ EVM (ETH)       (eth_requestAccounts, auch       │
+  │   ✅ SOL              Phantom-EVM-Provider)            │
   │   ✅ API & Docs     (14 Endpunkte, direkt ausführbar)  │
+  │────────────────────────────────────────────────────────│
+  │  Wallet-Aktionen (aktive Buttons)                      │
+  │   ✅ Balance      TON via tonapi, ETH/SOL via RPC      │
+  │   ✅ Senden       TON (TonConnect), EVM, SOL signieren │
+  │   ✅ Empfangen    Adresse wählen + QR-Code anzeigen    │
+  │   ✅ QR-Scan      Kamera-Scan (jsQR)                   │
+  │   ✅ Swap         DEX-Deep-Links (STON.fi/Uniswap/Jup) │
   └────────────────────────────────────────────────────────┘
 
-  ┌───────────────────────── ZIEL ⬜ ──────────────────────┐
-  │  Wallet-Aktionen (Buttons angelegt, Features folgen)   │
-  │   ⬜ Balance      Salden je Kette anzeigen             │
-  │   ⬜ Senden       Transfer aus der App heraus          │
-  │   ⬜ Empfangen    Adresse + QR zeigen                  │
-  │   ⬜ QR-Scan      Kamera-Scan für Adressen             │
-  │   ⬜ Swap         DEX-Integration (STON.fi/DeDust)     │
+  ┌──────────────────────── ZIEL ⬜ ───────────────────────┐
+  │   ⬜ RFOF-Transfers (OpTransfer im Prototyp-Ledger)     │
+  │   ⬜ In-App-DEX-Routing (statt Deep-Link)               │
+  │   ⬜ Jetton/ERC20/SPL-Token-Balances                    │
+  │   ⬜ Test/Mainnet-Umschaltung je Kette                  │
+  │   ⬜ Transaktionshistorie je Adresse                    │
   └────────────────────────────────────────────────────────┘
 ```
 

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { chainInfo, blocks, cells, storeCell, rentCell, proveCell, api } from "./api.js";
 import { sessionAccount, sessionToken, clearSession, deviceKey, loadWalletRecords, saveWalletRecords, decryptPhrase } from "./identity.js";
 import { generateMnemonic, mnemonicToSeed, deriveRfofAddress, encryptPhrase } from "../../../sdk/js/src/crypto.js";
+import { fetchBalances, makeQr, sendTon, sendEvm, sendSol, openSwap, scanFromVideo } from "./actions.js";
 import abi from "../../../sdk/abi/rfof-abi.json";
 
 let tonConnectUI = null;
@@ -48,6 +49,16 @@ export default function App() {
   const [records, setRecords] = useState(() => loadWalletRecords());
   const [phrase, setPhrase] = useState({ "12": "", "24": "" });
   const phraseTimers = useRef({});
+  const [panel, setPanel] = useState("");
+  const [balanceRows, setBalanceRows] = useState([]);
+  const [qrImage, setQrImage] = useState("");
+  const [scanText, setScanText] = useState("");
+  const [actionMsg, setActionMsg] = useState("");
+  const [actionOk, setActionOk] = useState(true);
+  const videoRef = useRef(null);
+  const canvasRef = useRef(null);
+  const streamRef = useRef(null);
+  const scanRafRef = useRef(0);
 
   const refresh = useCallback(async () => {
     try {
@@ -129,6 +140,108 @@ export default function App() {
 
   function short(addr) {
     return addr && addr.length > 14 ? addr.slice(0, 6) + "…" + addr.slice(-4) : addr;
+  }
+
+  function setAction(text, isError) {
+    setActionOk(!isError);
+    setActionMsg(text);
+  }
+
+  function stopScan() {
+    cancelAnimationFrame(scanRafRef.current);
+    if (streamRef.current) {
+      for (const track of streamRef.current.getTracks()) track.stop();
+      streamRef.current = null;
+    }
+    if (videoRef.current) videoRef.current.srcObject = null;
+  }
+
+  useEffect(() => () => stopScan(), []);
+
+  async function showPanel(name) {
+    stopScan();
+    setScanText("");
+    setQrImage("");
+    setActionMsg("");
+    setPanel(name);
+    if (name === "balance") {
+      setBalanceRows([]);
+      try {
+        setBalanceRows(await fetchBalances({ ton: tonAddress, evm: evmAddress, sol: solAddress }));
+      } catch (err) {
+        setAction("Saldenabruf fehlgeschlagen: " + err.message, true);
+      }
+    }
+    if (name === "receive") {
+      const addr = tonAddress || evmAddress || solAddress || rfofAddressFor("12");
+      if (addr) {
+        try {
+          setQrImage(await makeQr(addr));
+        } catch (err) {
+          setAction("QR-Fehler: " + err.message, true);
+        }
+      }
+    }
+    if (name === "scan") {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+        streamRef.current = stream;
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          await videoRef.current.play();
+        }
+        const tick = () => {
+          if (!streamRef.current) return;
+          const text = scanFromVideo(videoRef.current, canvasRef.current);
+          if (text) {
+            stopScan();
+            setScanText(text);
+            setAction("QR erkannt: " + text);
+            return;
+          }
+          scanRafRef.current = requestAnimationFrame(tick);
+        };
+        scanRafRef.current = requestAnimationFrame(tick);
+      } catch (err) {
+        setAction("Kamera nicht verfügbar: " + err.message, true);
+      }
+    }
+  }
+
+  function rfofAddressFor(words) {
+    return (records[words] && records[words].address) || (words === "12" ? identity.rfof12 : identity.rfof24) || "";
+  }
+
+  function onSend(event) {
+    event.preventDefault();
+    const data = Object.fromEntries(new FormData(event.target).entries());
+    const chainKey = data.chain;
+    const to = data.to.trim();
+    const amount = data.amount.trim();
+    if (!to || !amount) {
+      setAction("Adresse und Betrag angeben.", true);
+      return;
+    }
+    const jobs = {
+      ton: () => sendTon(tonConnectUI, to, amount),
+      evm: () => sendEvm(evmAddress, to, amount),
+      sol: () => sendSol((window.phantom && window.phantom.solana) || window.solana, solAddress, to, amount),
+    };
+    if (!jobs[chainKey]) {
+      setAction("Kette nicht verbunden.", true);
+      return;
+    }
+    jobs[chainKey]()
+      .then((res) => setAction("Transaktion gesendet: " + (res && res.hash ? res.hash : res)))
+      .catch((err) => setAction("Senden fehlgeschlagen: " + (err.message || err), true));
+  }
+
+  function onReceiveChain(event) {
+    const addr = event.target.value;
+    if (!addr) return;
+    makeQr(addr)
+      .then(setQrImage)
+      .catch((err) => setAction("QR-Fehler: " + err.message, true));
   }
 
   async function connectTon() {
@@ -436,13 +549,104 @@ export default function App() {
             </div>
           ))}
           <div className="target-row">
-            {["Balance", "Senden", "Empfangen", "QR-Scan", "Swap"].map((t) => (
-              <button className="target-btn" type="button" disabled key={t} title="Geplantes Feature">
-                {t}
+            {[
+              ["balance", "Balance"],
+              ["send", "Senden"],
+              ["receive", "Empfangen"],
+              ["scan", "QR-Scan"],
+              ["swap", "Swap"],
+            ].map(([key, label]) => (
+              <button
+                className={panel === key ? "target-btn active" : "target-btn"}
+                type="button"
+                key={key}
+                onClick={() => (panel === key ? setPanel("") : showPanel(key))}
+              >
+                {label}
               </button>
             ))}
           </div>
-          <div className="block muted">Wallet-Aktionen: Ziel-Roadmap (siehe README)</div>
+          {panel === "balance" && (
+            <div className="action-panel">
+              <h3>Balance (Mainnet, öffentliche APIs)</h3>
+              {balanceRows.length === 0 && <div className="block muted">Lade Salden …</div>}
+              {balanceRows.map(([name, value]) => (
+                <div className="block" key={name}>
+                  {name}: <b>{value || "…"}</b>
+                </div>
+              ))}
+              {!tonAddress && !evmAddress && !solAddress && (
+                <div className="block muted">Keine Chain verbunden — oben verbinden.</div>
+              )}
+            </div>
+          )}
+          {panel === "send" && (
+            <div className="action-panel">
+              <h3>Senden</h3>
+              <form onSubmit={onSend}>
+                <label>
+                  Kette
+                  <select name="chain" defaultValue="ton">
+                    <option value="ton" disabled={!tonAddress}>TON (TonConnect)</option>
+                    <option value="evm" disabled={!evmAddress}>EVM (MetaMask)</option>
+                    <option value="sol" disabled={!solAddress}>SOL (Phantom)</option>
+                  </select>
+                </label>
+                <label>
+                  Empfänger-Adresse
+                  <input name="to" autoComplete="off" placeholder="Adresse einfügen oder QR scannen" />
+                </label>
+                <label>
+                  Betrag
+                  <input name="amount" inputMode="decimal" placeholder="z. B. 0.1" />
+                </label>
+                <button type="submit">Transaktion signieren &amp; senden</button>
+              </form>
+              <div className="block muted">RFOF-Transfers folgen mit dem Prototyp-Ledger (OpTransfer).</div>
+            </div>
+          )}
+          {panel === "receive" && (
+            <div className="action-panel">
+              <h3>Empfangen</h3>
+              <label>
+                Adresse
+                <select defaultValue="" onChange={onReceiveChain}>
+                  <option value="" disabled>Adresse wählen</option>
+                  {rfofAddressFor("12") && <option value={rfofAddressFor("12")}>RFOF (12 W)</option>}
+                  {rfofAddressFor("24") && <option value={rfofAddressFor("24")}>RFOF (24 W)</option>}
+                  {tonAddress && <option value={tonAddress}>TON</option>}
+                  {evmAddress && <option value={evmAddress}>EVM (ETH)</option>}
+                  {solAddress && <option value={solAddress}>SOL</option>}
+                </select>
+              </label>
+              {qrImage && (
+                <div className="qr-box">
+                  <img src={qrImage} alt="QR-Code der Empfangsadresse" width="220" height="220" />
+                </div>
+              )}
+            </div>
+          )}
+          {panel === "scan" && (
+            <div className="action-panel">
+              <h3>QR-Scan (Kamera)</h3>
+              <video ref={videoRef} className="scan-video" muted playsInline />
+              <canvas ref={canvasRef} className="scan-canvas" />
+              <button type="button" onClick={stopScan}>Scan beenden</button>
+            </div>
+          )}
+          {panel === "swap" && (
+            <div className="action-panel">
+              <h3>Swap (DEX-Integration)</h3>
+              <div className="target-row">
+                <button type="button" onClick={() => openSwap("ton")} disabled={!tonAddress}>TON → STON.fi</button>
+                <button type="button" onClick={() => openSwap("evm")} disabled={!evmAddress}>ETH → Uniswap</button>
+                <button type="button" onClick={() => openSwap("sol")} disabled={!solAddress}>SOL → Jupiter</button>
+              </div>
+              <div className="block muted">Öffnet die DEX in neuem Tab; In-App-Routing folgt.</div>
+            </div>
+          )}
+          {scanText && <div className="block">Gescannt: <b>{scanText}</b></div>}
+          {actionMsg && <div className={actionOk ? "result ok" : "result err"}>{actionMsg}</div>}
           {walletMsg && <div className={walletOk ? "result ok" : "result err"}>{walletMsg}</div>}
         </section>
 
