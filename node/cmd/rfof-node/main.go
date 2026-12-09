@@ -13,6 +13,7 @@ import (
 
 	"github.com/RFOF-NETWORK/rfof-mining-blockchain/node/api"
 	"github.com/RFOF-NETWORK/rfof-mining-blockchain/node/chain"
+	"github.com/RFOF-NETWORK/rfof-mining-blockchain/node/genesis"
 	"github.com/RFOF-NETWORK/rfof-mining-blockchain/node/pows"
 	"github.com/RFOF-NETWORK/rfof-mining-blockchain/node/token"
 )
@@ -24,6 +25,7 @@ Usage:
   rfof-node simulate [--blocks 20] [--validators 4]
   rfof-node wallet new
   rfof-node tokenomics [--height 10000000]
+  rfof-node genesis-badge [--out genesis-badge.png] [--timestamp 0]
 `
 
 func main() {
@@ -40,6 +42,8 @@ func main() {
 		walletCmd(os.Args[2:])
 	case "tokenomics":
 		tokenomicsCmd(os.Args[2:])
+	case "genesis-badge":
+		genesisBadgeCmd(os.Args[2:])
 	case "version":
 		fmt.Println("rfof-node 0.1.0 (PoWS prototype)")
 	default:
@@ -172,4 +176,34 @@ func tokenomicsCmd(args []string) {
 	burned, providers := token.SplitRent(100)
 	fmt.Printf("\nrent split per 100 RFOF: %d burned, %d to providers\n", burned, providers)
 	fmt.Printf("max supply: %d RFOF\n", token.MaxSupply())
+}
+
+func genesisBadgeCmd(args []string) {
+	fs := flag.NewFlagSet("genesis-badge", flag.ExitOnError)
+	out := fs.String("out", "genesis-badge.png", "output PNG path")
+	timestamp := fs.Int64("timestamp", 0, "pin the genesis timestamp (0 = now; pin it for a reproducible badge)")
+	fs.Parse(args)
+
+	bc := chain.Genesis()
+	if *timestamp != 0 {
+		bc.Blocks[0].Timestamp = *timestamp
+		bc.Blocks[0].Hash = chain.BlockHash(bc.Blocks[0])
+	}
+	gb := bc.Blocks[0]
+	ton, eth, sol := genesis.Anchors(gb.Hash)
+	if err := genesis.RenderPNG(gb.Hash, gb.CellRoot, *out); err != nil {
+		log.Fatalf("render: %v", err)
+	}
+	fmt.Printf("=== RFOF Genesis-Badge (cNFT + SBT, soulbound) ===\n\n")
+	fmt.Printf("height   = %d\n", gb.Height)
+	fmt.Printf("hash     = %x\n", gb.Hash)
+	fmt.Printf("cellroot = %x\n", gb.CellRoot)
+	fmt.Printf("TON      = %s\n", ton)
+	fmt.Printf("ETH      = %s\n", eth)
+	fmt.Printf("SOL      = %s\n", sol)
+	fmt.Printf("token    = cNFT + SBT (non-fungible, non-transferable, bound to the RFOF ledger)\n")
+	fmt.Printf("\nbadge written to %s (1024x1024 PNG, byte-reproducible with --timestamp)\n", *out)
+	fmt.Printf("\nTelegram: die Bot-API hat keinen Profilbild-Endpunkt - Bild 1x per @BotFather /setuserpic\n")
+	fmt.Printf("hochladen (Rueckgaengig = dort ein anderes Bild hochladen). Danach zeigt es der Bot\n")
+	fmt.Printf("ueberall: t.me-Link, Login-Widget und TonConnect-Modal.\n")
 }

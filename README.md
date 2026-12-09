@@ -380,6 +380,32 @@ abstimmen — blockReward, RentPricePerCell, RentBlocksPerUnit — gewichtet mit
 Stake × PoWS-Score zum Snapshot-Block. Bis dahin sind die Parameter im
 Prototyp konsensual fest verdrahtet (konzept.md).
 
+## Genesis-Badge (cNFT + SBT) — `rfof-node genesis-badge`
+
+Der Genesis-Block der RFOF-Chain ist die Identität des Netzes — und wird als
+Profilbild-Artifact sichtbar gemacht: ein deterministisch gerenderter
+1024x1024-PNG (stdlib-only, byte-reproduzierbar mit `--timestamp`), der
+denselben Block in **TON-, ETH- und SOL-nativer Form** verankert:
+
+```bash
+cd node
+go run ./cmd/rfof-node genesis-badge --timestamp 1735689600 --out genesis-badge.png
+```
+
+- **TON**: User-friendly-Adresse (Tag `0x11` + Workchain `0x00` + Genesis-Hash
+  + CRC16-XModem, Base64URL, 48 Zeichen) — mit einem TON-Explorer prüfbar
+- **ETH**: EVM-Adresse aus den letzten 20 Bytes des Genesis-Hash
+- **SOL**: Ed25519-Pubkey (Base58 des vollen 32-Byte-Hash)
+- **Token-Typ**: cNFT (eines pro Chain) + SBT (soulbound, nicht übertragbar,
+  an das RFOF-Ledger gebunden) — Vorstufe der SBT-Identity unten
+- Das PNG enthält Hash, CellRoot, alle drei Anker und ein aus dem Genesis-Hash
+  abgeleitetes Block-Mosaik
+
+Telegram-Hinweis: die Bot-API hat keinen Profilbild-Endpunkt — das Bild wird
+einmalig per **@BotFather `/setuserpic`** hochgeladen (Rückgängig: dort ein
+anderes Bild hochladen). Danach zeigt es der Bot überall: t.me-Link,
+Login-Widget und TonConnect-Modal.
+
 ## SBT-Identity (geplant)
 
 Miner-Badges als soulbound Token (SBT, nicht übertragbar, Ownership-Proof
