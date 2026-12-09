@@ -4,6 +4,7 @@ import (
 	"crypto/pbkdf2"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -89,7 +90,7 @@ func (r *Record) Verify(password string) error {
 	if err != nil {
 		return err
 	}
-	if !bytesEqual(hash, expected) {
+	if subtle.ConstantTimeCompare(hash, expected) != 1 {
 		return ErrBadPassword
 	}
 	return nil
@@ -115,17 +116,6 @@ func ParseRecord(data []byte) (*Record, error) {
 		return nil, ErrBadUsername
 	}
 	return &r, nil
-}
-
-func bytesEqual(a, b []byte) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	var diff byte
-	for i := range a {
-		diff |= a[i] ^ b[i]
-	}
-	return diff == 0
 }
 
 type Session struct {

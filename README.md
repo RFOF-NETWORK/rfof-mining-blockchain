@@ -61,6 +61,11 @@ Der Root-`index.html` registriert und meldet Benutzer über die eigene Node an:
 - `POST /api/account/login` — Prüfung gegen den On-Chain-Record, Rückgabe eines
   Session-Tokens (Node-seitig, 24 h gültig, Header `X-RFOF-Session`).
 - `GET /api/account/me`, `POST /api/account/logout`.
+- **Rate-Limiting:** `register` und `login` sind auf 10 Anfragen pro Minute
+  je Kombination aus Client-IP und Benutzername begrenzt (`429` darüber).
+- **Owner-Validierung:** `/api/storage/store` und `/api/storage/rent`
+  akzeptieren Owner nur im Benutzernamen-Format (A-Z, a-z, 0-9, _ -);
+  die Node-UI rendert alle API-Daten ohne `innerHTML` (XSS-sicher).
 
 Ist die Node nicht erreichbar, fällt die Seite in einen **Offchain-Modus**
 (`localStorage`) zurück und zeigt das per Badge an. Netzstruktur: je Kette
@@ -155,7 +160,7 @@ sinkender Anteil.
 |---|-----------|-------|-----|--------|
 | 1 | PBKDF2-HMAC-SHA256, 210k Iter. | Account-Hash on-chain | `node/accounts` | implementiert |
 | 2 | Zufalls-Salt (16 B, CSPRNG) | Account-/Wallet-KDF | Node + Client | implementiert |
-| 3 | Konstantzeit-Vergleich (`subtle`) | Passwort-Prüfung | `node/accounts` | implementiert |
+| 3 | Konstantzeit-Vergleich (`crypto/subtle`) | Passwort-Prüfung | `node/accounts` | implementiert |
 | 4 | Session-Tokens (32 B CSPRNG, 24 h TTL) | Login-Sitzungen | `node/accounts` | implementiert |
 | 5 | PBKDF2-HMAC-SHA256, 210k Iter. | Wallet-Passwort → AES-Key | Client (`index.html`) | implementiert |
 | 6 | AES-256-GCM (12-B-IV) | Phrase at rest | Client (`index.html`) | implementiert |

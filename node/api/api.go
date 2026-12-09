@@ -22,19 +22,61 @@ const sessionHeader = "X-RFOF-Session"
 
 var ErrNoRegistrar = errors.New("api: no staked validator available as registrar")
 
+type rateLimiter struct {
+	mu       sync.Mutex
+	attempts map[string][]time.Time
+	limit    int
+	window   time.Duration
+}
+
+func newRateLimiter(limit int, window time.Duration) *rateLimiter {
+	return &rateLimiter{
+		attempts: make(map[string][]time.Time),
+		limit:    limit,
+		window:   window,
+	}
+}
+
+func (l *rateLimiter) allow(key string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	now := time.Now()
+	cutoff := now.Add(-l.window)
+	recent := l.attempts[key][:0]
+	for _, t := range l.attempts[key] {
+		if t.After(cutoff) {
+			recent = append(recent, t)
+		}
+	}
+	if len(recent) >= l.limit {
+		l.attempts[key] = recent
+		return false
+	}
+	l.attempts[key] = append(recent, now)
+	return true
+}
+
+var errRateLimited = errors.New("too many attempts, try again later")
+
+func (s *Server) allowAuth(r *http.Request, username string) bool {
+	return s.authLimit.allow(r.RemoteAddr + "|" + username)
+}
+
 type Server struct {
-	Chain    *chain.Blockchain
-	Mux      *http.ServeMux
-	sessions *accounts.SessionStore
+	Chain     *chain.Blockchain
+	Mux       *http.ServeMux
+	sessions  *accounts.SessionStore
+	authLimit *rateLimiter
 
 	sessionsMu sync.Mutex
 }
 
 func NewServer(bc *chain.Blockchain, staticDir string) *Server {
 	s := &Server{
-		Chain:    bc,
-		Mux:      http.NewServeMux(),
-		sessions: accounts.NewSessionStore(24 * time.Hour),
+		Chain:     bc,
+		Mux:       http.NewServeMux(),
+		sessions:  accounts.NewSessionStore(24 * time.Hour),
+		authLimit: newRateLimiter(10, time.Minute),
 	}
 	s.Mux.HandleFunc("POST /api/account/register", s.handleAccountRegister)
 	s.Mux.HandleFunc("POST /api/account/login", s.handleAccountLogin)
@@ -86,6 +128,10 @@ func (s *Server) handleAccountRegister(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
+	if !s.allowAuth(r, req.Username) {
+		writeErr(w, http.StatusTooManyRequests, errRateLimited)
+		return
+	}
 	rec, err := accounts.NewRecord(req.Username, req.Password)
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err)
@@ -122,6 +168,10 @@ func (s *Server) handleAccountLogin(w http.ResponseWriter, r *http.Request) {
 	var req credentials
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	if !s.allowAuth(r, req.Username) {
+		writeErr(w, http.StatusTooManyRequests, errRateLimited)
 		return
 	}
 	rec, ok := s.Chain.State.Accounts[req.Username]
@@ -315,6 +365,10 @@ func (s *Server) handleStore(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
+	if !accounts.ValidUsername(req.Owner) {
+		writeErr(w, http.StatusBadRequest, accounts.ErrBadUsername)
+		return
+	}
 	if req.Blocks == 0 {
 		req.Blocks = uint64(chain.RentBlocksPerUnit)
 	}
@@ -353,6 +407,10 @@ func (s *Server) handleRent(w http.ResponseWriter, r *http.Request) {
 	addr, err := hex.DecodeString(req.Address)
 	if err != nil || len(addr) != 32 {
 		writeErr(w, http.StatusBadRequest, fmt.Errorf("address must be 32-byte hex"))
+		return
+	}
+	if !accounts.ValidUsername(req.Owner) {
+		writeErr(w, http.StatusBadRequest, accounts.ErrBadUsername)
 		return
 	}
 	op := chain.Op{Kind: chain.OpRent, Owner: req.Owner, Address: addr, Blocks: req.Blocks}

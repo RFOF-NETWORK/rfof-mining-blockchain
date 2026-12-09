@@ -112,3 +112,22 @@ func TestRegisterAnchorsCellInBlock(t *testing.T) {
 		t.Fatalf("login from on-chain record must work: %d %s", rec.Code, rec.Body.String())
 	}
 }
+
+func TestRateLimitBlocksBruteForce(t *testing.T) {
+	s := newAuthServer(t)
+	var last *httptest.ResponseRecorder
+	for i := 0; i < 12; i++ {
+		last = postAuth(t, s, "/api/account/login", `{"username":"ratelimit","password":"wrongpass1"}`, nil)
+	}
+	if last.Code != 429 {
+		t.Fatalf("after repeated attempts expect 429, got %d", last.Code)
+	}
+}
+
+func TestStoreRejectsInvalidOwner(t *testing.T) {
+	s := newAuthServer(t)
+	rec := postAuth(t, s, "/api/storage/store", `{"owner":"<img src=x onerror=alert(1)>","data":"aGk=","blocks":10}`, nil)
+	if rec.Code != 400 {
+		t.Fatalf("invalid owner must 400, got %d %s", rec.Code, rec.Body.String())
+	}
+}

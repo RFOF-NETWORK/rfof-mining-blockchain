@@ -84,6 +84,7 @@ func runCmd(args []string) {
 	if *tlsCert != "" && *tlsKey != "" {
 		log.Fatal(http.ListenAndServeTLS(*addr, *tlsCert, *tlsKey, server.Mux))
 	}
+	log.Println("WARNING: running without TLS - use --tls-cert and --tls-key in production")
 	log.Fatal(http.ListenAndServe(*addr, server.Mux))
 }
 
