@@ -3,6 +3,7 @@ import { chainInfo, blocks, cells, storeCell, rentCell, proveCell, api } from ".
 import { sessionAccount, sessionToken, clearSession, deviceKey, loadWalletRecords, saveWalletRecords, decryptPhrase } from "./identity.js";
 import { generateMnemonic, mnemonicToSeed, deriveRfofAddress, encryptPhrase } from "../../../sdk/js/src/crypto.js";
 import { fetchBalances, makeQr, sendTon, sendEvm, sendSol, openSwap, scanFromVideo } from "./actions.js";
+import { AppCenter, AiHub, GamingHub, ProfileHub } from "./hub.jsx";
 import abi from "../../../sdk/abi/rfof-abi.json";
 
 let tonConnectUI = null;
@@ -57,6 +58,7 @@ export default function App() {
   const [actionOk, setActionOk] = useState(true);
   const [sending, setSending] = useState(false);
   const [receiveAddr, setReceiveAddr] = useState("");
+  const [tab, setTab] = useState("home");
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
   const streamRef = useRef(null);
@@ -531,6 +533,8 @@ export default function App() {
         </div>
       </header>
       <main>
+        {tab === "home" && (
+        <>
         {settingsOpen && (
           <section className="card settings">
             <h2>Einstellungen · RFOF-Wallet</h2>
@@ -820,6 +824,9 @@ export default function App() {
           ))}
         </section>
 
+        </>
+        )}
+        {tab === "docs" && (
         <section className="card docs">
           <h2>API &amp; Docs</h2>
           <p className="docs-hint">
@@ -861,13 +868,53 @@ export default function App() {
           </form>
           {docsResult && <pre className={docsOk ? "docs-result ok" : "docs-result err"}>{docsResult}</pre>}
         </section>
-
+        )}
+        {tab === "home" && (
         <section className="card">
           <h2>Status</h2>
           <div className={ok ? "result ok" : "result err"}>
             {message || "bereit"}
           </div>
         </section>
+        )}
+        {tab === "appcenter" && <AppCenter accountKey={session || identity.account} />}
+        {tab === "ai" && <AiHub />}
+        {tab === "gaming" && <GamingHub />}
+        {tab === "profile" && (
+          <ProfileHub
+            account={session || identity.account}
+            maskName={identity.account}
+            rfof12={rfof12}
+            rfof24={rfof24}
+            ton={tonAddress}
+            evm={evmAddress}
+            sol={solAddress}
+            ok={ok}
+            info={info}
+            phraseStatus={{ "12": !!(records["12"] || identity.rfof12), "24": !!(records["24"] || identity.rfof24) }}
+            hasDeviceKey={!!deviceKey()}
+          />
+        )}
+        <nav className="bottom-nav">
+          {[
+            ["appcenter", "🧩", "App Center"],
+            ["home", "🏠", "Home"],
+            ["ai", "🤖", "AI"],
+            ["gaming", "🎮", "Gaming Hub"],
+            ["profile", "👤", "Profil"],
+            ["docs", "📄", "Docs"],
+          ].map(([key, icon, label]) => (
+            <button
+              key={key}
+              type="button"
+              className={tab === key ? "nav-btn active" : "nav-btn"}
+              onClick={() => setTab(key)}
+            >
+              <span className="nav-icon">{icon}</span>
+              <span className="nav-label">{label}</span>
+            </button>
+          ))}
+        </nav>
       </main>
       <footer>RFOF Mining-Blockchain — PoWS-Prototyp (Proof of Work &amp; Stake)</footer>
     </>
