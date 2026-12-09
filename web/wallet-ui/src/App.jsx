@@ -55,6 +55,8 @@ export default function App() {
   const [scanText, setScanText] = useState("");
   const [actionMsg, setActionMsg] = useState("");
   const [actionOk, setActionOk] = useState(true);
+  const [sending, setSending] = useState(false);
+  const [receiveAddr, setReceiveAddr] = useState("");
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
   const streamRef = useRef(null);
@@ -175,6 +177,7 @@ export default function App() {
     if (name === "receive") {
       const addr = tonAddress || evmAddress || solAddress || rfofAddressFor("12");
       if (addr) {
+        setReceiveAddr(addr);
         try {
           setQrImage(await makeQr(addr));
         } catch (err) {
@@ -212,7 +215,42 @@ export default function App() {
     return (records[words] && records[words].address) || (words === "12" ? identity.rfof12 : identity.rfof24) || "";
   }
 
-  function onSend(event) {
+  async function disconnectTon() {
+    if (tonConnectUI) {
+      try {
+        await tonConnectUI.disconnect();
+      } catch (err) {}
+    }
+    setTonAddress("");
+    setConnectMsg("TON getrennt.");
+  }
+
+  function disconnectEvm() {
+    setEvmAddress("");
+    setConnectMsg("Web3 getrennt (Provider bleibt installiert).");
+  }
+
+  async function disconnectSol() {
+    const provider = (window.phantom && window.phantom.solana) || window.solana;
+    if (provider && provider.disconnect) {
+      try {
+        await provider.disconnect();
+      } catch (err) {}
+    }
+    setSolAddress("");
+    setConnectMsg("Solana getrennt.");
+  }
+
+  async function copyText(text, label) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setAction(label + " kopiert.");
+    } catch (err) {
+      setAction("Kopieren fehlgeschlagen — bitte manuell markieren.", true);
+    }
+  }
+
+  async function onSend(event) {
     event.preventDefault();
     const data = Object.fromEntries(new FormData(event.target).entries());
     const chainKey = data.chain;
@@ -231,17 +269,27 @@ export default function App() {
       setAction("Kette nicht verbunden.", true);
       return;
     }
-    jobs[chainKey]()
-      .then((res) => setAction("Transaktion gesendet: " + (res && res.hash ? res.hash : res)))
-      .catch((err) => setAction("Senden fehlgeschlagen: " + (err.message || err), true));
+    setSending(true);
+    setAction("Warte auf Bestätigung in der Wallet …");
+    try {
+      const res = await jobs[chainKey]();
+      setAction("Transaktion gesendet: " + (res && res.hash ? res.hash : res));
+    } catch (err) {
+      setAction("Senden fehlgeschlagen: " + (err.message || err), true);
+    } finally {
+      setSending(false);
+    }
   }
 
-  function onReceiveChain(event) {
+  async function onReceiveChain(event) {
     const addr = event.target.value;
     if (!addr) return;
-    makeQr(addr)
-      .then(setQrImage)
-      .catch((err) => setAction("QR-Fehler: " + err.message, true));
+    setReceiveAddr(addr);
+    try {
+      setQrImage(await makeQr(addr));
+    } catch (err) {
+      setAction("QR-Fehler: " + err.message, true);
+    }
   }
 
   async function connectTon() {
@@ -431,14 +479,29 @@ export default function App() {
       <header>
         <div className="topbar">
           <div className="topbar-left">
-            <button className="connect-btn ton" type="button" onClick={connectTon}>
-              <b>TON</b>&nbsp;Connect
+            <button
+              className={tonAddress ? "connect-btn ton connected" : "connect-btn ton"}
+              type="button"
+              title={tonAddress ? "Klicken zum Trennen" : "TON-Wallet verbinden"}
+              onClick={() => (tonAddress ? disconnectTon() : connectTon())}
+            >
+              <b>TON</b>&nbsp;{tonAddress ? "✓ " + short(tonAddress) : "Connect"}
             </button>
-            <button className="connect-btn web3" type="button" onClick={connectWeb3}>
-              <b>Web3</b>&nbsp;/ MetaMask
+            <button
+              className={evmAddress ? "connect-btn web3 connected" : "connect-btn web3"}
+              type="button"
+              title={evmAddress ? "Klicken zum Trennen" : "EVM-Wallet verbinden (MetaMask oder Phantom)"}
+              onClick={() => (evmAddress ? disconnectEvm() : connectWeb3())}
+            >
+              <b>Web3</b>&nbsp;{evmAddress ? "✓ " + short(evmAddress) : "/ MetaMask"}
             </button>
-            <button className="connect-btn solana" type="button" onClick={connectSol}>
-              <b>Solana</b>&nbsp;/ Phantom
+            <button
+              className={solAddress ? "connect-btn solana connected" : "connect-btn solana"}
+              type="button"
+              title={solAddress ? "Klicken zum Trennen" : "Solana-Wallet verbinden (Phantom)"}
+              onClick={() => (solAddress ? disconnectSol() : connectSol())}
+            >
+              <b>Solana</b>&nbsp;{solAddress ? "✓ " + short(solAddress) : "/ Phantom"}
             </button>
           </div>
           <div className="topbar-right">
@@ -544,8 +607,15 @@ export default function App() {
             ["EVM (ETH)", evmAddress],
             ["SOL", solAddress],
           ].map(([name, value]) => (
-            <div className="block" key={name}>
-              {name}: <b>{value || "nicht verbunden"}</b>
+            <div className="block addr-row" key={name}>
+              <span>
+                {name}: <b>{value || "nicht verbunden"}</b>
+              </span>
+              {value && (
+                <button className="copy-btn" type="button" title="Adresse kopieren" onClick={() => copyText(value, name)}>
+                  Kopieren
+                </button>
+              )}
             </div>
           ))}
           <div className="target-row">
@@ -568,7 +638,10 @@ export default function App() {
           </div>
           {panel === "balance" && (
             <div className="action-panel">
-              <h3>Balance (Mainnet, öffentliche APIs)</h3>
+              <div className="panel-head">
+                <h3>Balance (Mainnet, öffentliche APIs)</h3>
+                <button className="panel-close" type="button" title="Panel schließen" onClick={() => setPanel("")}>✕</button>
+              </div>
               {balanceRows.length === 0 && <div className="block muted">Lade Salden …</div>}
               {balanceRows.map(([name, value]) => (
                 <div className="block" key={name}>
@@ -578,11 +651,15 @@ export default function App() {
               {!tonAddress && !evmAddress && !solAddress && (
                 <div className="block muted">Keine Chain verbunden — oben verbinden.</div>
               )}
+              <button className="refresh-btn" type="button" onClick={() => showPanel("balance")}>Aktualisieren</button>
             </div>
           )}
           {panel === "send" && (
             <div className="action-panel">
-              <h3>Senden</h3>
+              <div className="panel-head">
+                <h3>Senden</h3>
+                <button className="panel-close" type="button" title="Panel schließen" onClick={() => setPanel("")}>✕</button>
+              </div>
               <form onSubmit={onSend}>
                 <label>
                   Kette
@@ -600,14 +677,17 @@ export default function App() {
                   Betrag
                   <input name="amount" inputMode="decimal" placeholder="z. B. 0.1" />
                 </label>
-                <button type="submit">Transaktion signieren &amp; senden</button>
+                <button type="submit" disabled={sending}>{sending ? "Warte auf Wallet …" : "Transaktion signieren & senden"}</button>
               </form>
               <div className="block muted">RFOF-Transfers folgen mit dem Prototyp-Ledger (OpTransfer).</div>
             </div>
           )}
           {panel === "receive" && (
             <div className="action-panel">
-              <h3>Empfangen</h3>
+              <div className="panel-head">
+                <h3>Empfangen</h3>
+                <button className="panel-close" type="button" title="Panel schließen" onClick={() => setPanel("")}>✕</button>
+              </div>
               <label>
                 Adresse
                 <select defaultValue="" onChange={onReceiveChain}>
@@ -619,6 +699,12 @@ export default function App() {
                   {solAddress && <option value={solAddress}>SOL</option>}
                 </select>
               </label>
+              {receiveAddr && (
+                <div className="block addr-row">
+                  <span><b>{short(receiveAddr)}</b></span>
+                  <button className="copy-btn" type="button" onClick={() => copyText(receiveAddr, "Adresse")}>Kopieren</button>
+                </div>
+              )}
               {qrImage && (
                 <div className="qr-box">
                   <img src={qrImage} alt="QR-Code der Empfangsadresse" width="220" height="220" />
@@ -628,7 +714,11 @@ export default function App() {
           )}
           {panel === "scan" && (
             <div className="action-panel">
-              <h3>QR-Scan (Kamera)</h3>
+              <div className="panel-head">
+                <h3>QR-Scan (Kamera)</h3>
+                <button className="panel-close" type="button" title="Panel schließen" onClick={() => setPanel("")}>✕</button>
+              </div>
+              <div className="block muted">Kamera aktiv — QR ins Bild halten.</div>
               <video ref={videoRef} className="scan-video" muted playsInline />
               <canvas ref={canvasRef} className="scan-canvas" />
               <button type="button" onClick={stopScan}>Scan beenden</button>
@@ -636,7 +726,10 @@ export default function App() {
           )}
           {panel === "swap" && (
             <div className="action-panel">
-              <h3>Swap (DEX-Integration)</h3>
+              <div className="panel-head">
+                <h3>Swap (DEX-Integration)</h3>
+                <button className="panel-close" type="button" title="Panel schließen" onClick={() => setPanel("")}>✕</button>
+              </div>
               <div className="target-row">
                 <button type="button" onClick={() => openSwap("ton")} disabled={!tonAddress}>TON → STON.fi</button>
                 <button type="button" onClick={() => openSwap("evm")} disabled={!evmAddress}>ETH → Uniswap</button>
