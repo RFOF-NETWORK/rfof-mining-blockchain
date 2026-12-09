@@ -236,18 +236,6 @@ func (s *Server) handleAccountLogout(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
-func (s *Server) handleAccountOAuth(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		Provider string `json:"provider"`
-		Code     string `json:"code"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeErr(w, http.StatusBadRequest, err)
-		return
-	}
-	writeErr(w, http.StatusNotImplemented, fmt.Errorf("oauth token exchange for %q is not configured: set provider client id and secret on the node", req.Provider))
-}
-
 func (s *Server) handleChainInfo(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"height":        s.Chain.State.Height,

@@ -126,14 +126,39 @@ Ohne hinterlegte Client-ID zeigt der Button einen klaren Hinweis. Die Flows:
   Account offchain angelegt. Funktioniert auch ohne Node.
 - **Telegram (echter Login)**: `oauth.telegram.org`-Flow mit `bot_id`;
   die Rückgabe kommt als Base64-Hash `tg_auth_result` und wird im Callback
-  geparst. Vorher per @BotFather `/setdomain` die Domain freischalten.
-- **GitHub (braucht Node-Backend)**: GitHub erlaubt den Token-Austausch nicht
-  im Browser (kein CORS). Der Code wird an `POST /api/account/oauth` der Node
-  geschickt — dort sind Provider-Client-ID/-Secret zu hinterlegen; bis dahin
-  antwortet der Endpunkt mit `501 Not Implemented`.
+  geparst. Vorher per @BotFather `/setdomain` die Domain freischalten. Die
+  Widget-Daten werden zusätzlich an `POST /api/account/oauth` der Node
+  geschickt und dort serverseitig verifiziert (siehe unten).
+- **GitHub (Node-Backend)**: GitHub erlaubt den Token-Austausch nicht im
+  Browser (kein CORS). Der Code wird an `POST /api/account/oauth` der Node
+  geschickt; die Node tauscht ihn gegen ein Access-Token und legt eine
+  Session an. Ohne Server-Env antwortet der Endpunkt mit
+  `501 Not Implemented`.
 
 CSRF-Schutz über zufällige, in der Session gehaltene `state`-Parameter,
 die beim Rückkehr-Callback verifiziert werden.
+
+#### Server-Konfiguration für den OAuth-Endpunkt
+
+Die Node verifiziert Provider-Callbacks serverseitig — Secrets gehören
+ausschließlich in die `.env` des Node-Servers (nie ins Repo, nie ins
+Frontend):
+
+- `GITHUB_CLIENT_ID` + `GITHUB_CLIENT_SECRET` — aktiviert den
+  Code→Token-Austausch für GitHub (`POST /api/account/oauth` mit
+  `{"provider":"github","code":"…"}`); die Node holt das GitHub-Profil
+  und erstellt eine Node-Session (`gh_<login>`).
+- `TELEGRAM_BOT_TOKEN` — aktiviert die serverseitige Prüfung des
+  Telegram-Login-Widgets: HMAC-SHA256 über den sortierten
+  data-check-string (Secret = SHA-256 des Bot-Tokens), konstantzeit-
+  Vergleich und Frische-Prüfung von `auth_date` (max. 24 h) — gemäß
+  [Telegram-Login-Doku](https://core.telegram.org/bots/telegram-login).
+  Der Client schickt `{"provider":"telegram","user":{…}}` inklusive
+  `hash` und `auth_date` mit.
+
+Serverless-Login (Google GIS, Microsoft PKCE, Telegram offchain) bleibt
+parallel voll funktionsfähig — fällt die Node aus, funktioniert der Login
+weiter.
 
 ### RFOF-Wallet in den Einstellungen
 
@@ -230,6 +255,44 @@ sinkender Anteil.
 | 25 | ECDSA P-256 (SHA-256) | Signaturen off-chain (Messages, Auth) | SDK (`sdk/js`) | implementiert |
 | 26 | RSA-OAEP-3072 (SHA-256) | Asymmetrische Verschlüsselung | SDK (`sdk/js`) | implementiert |
 | 27 | ECDH P-256 + HKDF + AES-256-GCM (Sealed Box) | Hybrid-Verschlüsselung ohne Vorab-Secret | SDK (`sdk/js`) | implementiert |
+| 28 | HMAC-SHA256 über SHA-256-Bot-Token (konstantzeit) | Telegram-Login-Callback serverseitig verifizieren | `node/api` (`oauth.go`) | implementiert |
+
+## Governance (Muster aus dem TON-Ökosystem, geplant)
+
+Vorlage ist [ton.vote](https://ton.vote) (betrieben von Orbs): Vö schläge und
+Stimmen liegen als On-Chain-Operations in Contracts (`OpPropose`, `OpVote`,
+`OpTally`), die Auszählung erfolgt aus den Kettendaten und ist per Verifier
+prüfbar. Für RFOF ist vorgesehen, dass Miner über Protokoll-Parameter
+abstimmen — blockReward, RentPricePerCell, RentBlocksPerUnit — gewichtet mit
+Stake × PoWS-Score zum Snapshot-Block. Bis dahin sind die Parameter im
+Prototyp konsensual fest verdrahtet (konzept.md).
+
+## SBT-Identity (geplant)
+
+Miner-Badges als soulbound Token (SBT, nicht übertragbar, Ownership-Proof
++ Revocation) auf der geplanten TON-Sidechain: ein Badge beweist bindend
+Mining-Leistung/Reputation einer Adresse. Referenz-Implementierungen:
+[ton-blockchain/nft-contract](https://github.com/ton-blockchain/nft-contract)
+und der [TON-NFT-Vergleich](https://docs.ton.org/contracts/standard/tokens/nft/comparison)
+(Default/cNFT vs. Item/SBT vs. Single NFT). Tracking später in der
+Wallet-UI über [tonapi.io](https://tonapi.io).
+
+## Transparenz & Verifizierung
+
+- **Contract-Integrität**: nach dem ersten Deploy der RFOF-Contracts werden
+  die Sources auf [verifier.ton.org](https://verifier.ton.org) publiert
+  (selbes Verfahren wie bei ton.vote-Proposals — jeder kann den Contract-
+  Code gegen die Kette prüfen).
+- **Reproduzierbare Builds**: das Repo nutzt Git SHA-256-Object-Format;
+  Worker-/Node-Images werden mit Checksummen vergleichbar gebaut (Philosophie
+  wie [COCOON](https://github.com/TelegramMessenger/cocoon): TEE-Release per
+  SHA-256 gegen den reproduzierbaren Build verifizieren).
+- **Token-Transparenz**: sobald ein RFOF-Jetton existiert, Analytics über
+  [DYOR.io](https://dyor.io) (Trust-Score, Scam-Marks) und
+  [tonapi.io](https://tonapi.io) abdeckbar.
+- **Login-Integrität**: OAuth-Callbacks werden serverseitig verifiziert
+  (Telegram-HMAC, GitHub-Secret-Austausch) — siehe Server-Konfiguration
+  oben.
 
 ## API & Docs (in der App)
 
