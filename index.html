@@ -1566,10 +1566,14 @@
       showApp(key, false);
       sessionUser.textContent = maskName;
       setHint("Login über " + OAUTH_CONFIG[provider].name + " erfolgreich (offchain, serverless).", "ok");
+      const oauthPing = { provider, sub: profile.sub || profile.id || "" };
+      if (provider === "telegram" && profile.hash) {
+        oauthPing.user = profile;
+      }
       fetch(AUTH_API + "/oauth", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ provider, sub: profile.sub || profile.id || "" }),
+        body: JSON.stringify(oauthPing),
       }).catch(() => {});
     }
 
