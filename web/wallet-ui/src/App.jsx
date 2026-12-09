@@ -1,6 +1,20 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { chainInfo, blocks, cells, storeCell, rentCell, proveCell, api } from "./api.js";
+import { sessionAccount, sessionToken, clearSession, deviceKey, loadWalletRecords, decryptPhrase } from "./identity.js";
 import abi from "../../../sdk/abi/rfof-abi.json";
+
+let tonConnectUI = null;
+
+function loadTonSdk() {
+  return new Promise((resolve, reject) => {
+    if (window.TonConnectUI) return resolve();
+    const script = document.createElement("script");
+    script.src = "https://cdn.jsdelivr.net/npm/@tonconnect/ui@2/dist/tonconnect-ui.min.js";
+    script.onload = resolve;
+    script.onerror = () => reject(new Error("TON Connect SDK konnte nicht geladen werden"));
+    document.head.appendChild(script);
+  });
+}
 
 export default function App() {
   const identity = useMemo(() => {
@@ -14,6 +28,7 @@ export default function App() {
       sol: params.get("sol") || "",
     };
   }, []);
+  const session = useMemo(() => sessionAccount(), []);
   const [info, setInfo] = useState(null);
   const [chainBlocks, setChainBlocks] = useState([]);
   const [storedCells, setStoredCells] = useState([]);
@@ -23,6 +38,15 @@ export default function App() {
   const [docsValues, setDocsValues] = useState({});
   const [docsResult, setDocsResult] = useState("");
   const [docsOk, setDocsOk] = useState(true);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [tonAddress, setTonAddress] = useState(identity.ton);
+  const [evmAddress, setEvmAddress] = useState(identity.evm);
+  const [solAddress, setSolAddress] = useState(identity.sol);
+  const [walletMsg, setWalletMsg] = useState("");
+  const [walletOk, setWalletOk] = useState(true);
+  const [records] = useState(() => loadWalletRecords());
+  const [phrase, setPhrase] = useState({ "12": "", "24": "" });
+  const phraseTimers = useRef({});
 
   const refresh = useCallback(async () => {
     try {
@@ -97,9 +121,175 @@ export default function App() {
     }
   }
 
+  function setConnectMsg(text, isError) {
+    setWalletOk(!isError);
+    setWalletMsg(text);
+  }
+
+  async function connectTon() {
+    if (tonAddress) {
+      setConnectMsg("TON bereits verbunden: " + tonAddress);
+      return;
+    }
+    try {
+      await loadTonSdk();
+      if (!tonConnectUI) {
+        tonConnectUI = new window.TonConnectUI.TonConnectUI({
+          manifestUrl: new URL("../../tonconnect-manifest.json", window.location.href).toString(),
+        });
+        tonConnectUI.onStatusChange((wallet) => {
+          setTonAddress(wallet ? wallet.account.address : "");
+        });
+      }
+      setConnectMsg("TON Connect geöffnet - Wallet im Modal auswählen …");
+      tonConnectUI.openModal();
+    } catch (err) {
+      setConnectMsg("TON Connect Fehler: " + err.message, true);
+    }
+  }
+
+  async function connectWeb3() {
+    if (evmAddress) {
+      setConnectMsg("Web3 bereits verbunden: " + evmAddress);
+      return;
+    }
+    if (!window.ethereum) {
+      setConnectMsg("Kein Web3-Provider gefunden (z. B. MetaMask installieren).", true);
+      return;
+    }
+    try {
+      const accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
+      setEvmAddress(accounts[0] || "");
+      setConnectMsg("Web3 verbunden: " + (accounts[0] || ""));
+    } catch (err) {
+      setConnectMsg("Web3-Verbindung abgelehnt: " + (err.message || err.code), true);
+    }
+  }
+
+  async function connectSol() {
+    if (solAddress) {
+      setConnectMsg("Solana bereits verbunden: " + solAddress);
+      return;
+    }
+    const provider = (window.phantom && window.phantom.solana) || window.solana;
+    if (!provider) {
+      setConnectMsg("Kein Solana-Provider gefunden (z. B. Phantom installieren).", true);
+      return;
+    }
+    try {
+      const res = await provider.connect();
+      setSolAddress((res.publicKey || provider.publicKey).toString());
+      setConnectMsg("Solana verbunden.");
+    } catch (err) {
+      setConnectMsg("Solana-Verbindung abgelehnt: " + (err.message || err.code), true);
+    }
+  }
+
+  async function logout() {
+    const token = sessionToken();
+    if (token) {
+      try {
+        await api("/api/account/logout", { method: "POST", headers: { "X-RFOF-Session": token } });
+      } catch (err) {}
+    }
+    if (tonConnectUI) {
+      try {
+        tonConnectUI.disconnect();
+      } catch (err) {}
+    }
+    clearSession();
+    window.location.href = "../../index.html";
+  }
+
+  function showPhrase(words, mnemonic) {
+    setPhrase((prev) => ({ ...prev, [words]: mnemonic }));
+    if (phraseTimers.current[words]) clearTimeout(phraseTimers.current[words]);
+    phraseTimers.current[words] = setTimeout(() => {
+      setPhrase((prev) => ({ ...prev, [words]: "" }));
+    }, 60000);
+  }
+
+  async function revealPhrase(event, words) {
+    event.preventDefault();
+    const record = records[words];
+    if (!record) return;
+    const password = new FormData(event.target).get("password") || "";
+    try {
+      showPhrase(words, await decryptPhrase(password, record));
+      setWalletOk(true);
+      setWalletMsg("Die Phrase wird in 60 s automatisch ausgeblendet.");
+    } catch (err) {
+      const dk = deviceKey();
+      if (dk) {
+        try {
+          showPhrase(words, await decryptPhrase(dk, record));
+          setWalletOk(true);
+          setWalletMsg("Geräteschlüssel verwendet - Phrase wird in 60 s ausgeblendet.");
+          return;
+        } catch (err2) {}
+      }
+      setWalletOk(false);
+      setWalletMsg("Falsches Wallet-Passwort.");
+    }
+  }
+
+  if (!session) {
+    return (
+      <>
+        <header>
+          <h1>
+            RFOF <span>PoWS</span> Wallet
+          </h1>
+          <div className="chaininfo">Nicht eingeloggt.</div>
+        </header>
+        <main>
+          <section className="card">
+            <h2>Login erforderlich</h2>
+            <p>
+              Diese Wallet-UI ist nur nach Login erreichbar. Bitte zuerst im
+              Haupt-Portal anmelden (Benutzername/Passwort oder Social-Login).
+            </p>
+            <a className="gate-link" href="../../index.html">
+              Zum Login →
+            </a>
+          </section>
+        </main>
+        <footer>RFOF Mining-Blockchain — PoWS-Prototyp (Proof of Work &amp; Stake)</footer>
+      </>
+    );
+  }
+
+  const rfof12 = (records["12"] && records["12"].address) || identity.rfof12;
+  const rfof24 = (records["24"] && records["24"].address) || identity.rfof24;
+
   return (
     <>
       <header>
+        <div className="topbar">
+          <div className="topbar-left">
+            <button className="connect-btn ton" type="button" onClick={connectTon}>
+              <b>TON</b>&nbsp;Connect
+            </button>
+            <button className="connect-btn web3" type="button" onClick={connectWeb3}>
+              <b>Web3</b>&nbsp;/ MetaMask
+            </button>
+            <button className="connect-btn solana" type="button" onClick={connectSol}>
+              <b>Solana</b>&nbsp;/ Phantom
+            </button>
+          </div>
+          <div className="topbar-right">
+            <button
+              className={settingsOpen ? "settings-btn active" : "settings-btn"}
+              type="button"
+              onClick={() => setSettingsOpen(!settingsOpen)}
+            >
+              Einstellungen
+            </button>
+            <button className="logout-btn" type="button" onClick={logout}>
+              Abmelden
+            </button>
+          </div>
+        </div>
         <h1>
           RFOF <span>PoWS</span> Wallet
         </h1>
@@ -114,22 +304,66 @@ export default function App() {
         </div>
       </header>
       <main>
+        {settingsOpen && (
+          <section className="card settings">
+            <h2>Einstellungen · RFOF-Wallet</h2>
+            <div className="block">
+              Account: <b>{session}</b>
+            </div>
+            <div className="block">
+              Maskierungsname: <b>{identity.account || "-"}</b>
+            </div>
+            <div className="block">
+              RFOF-Adresse (12 W): <b>{rfof12 || "-"}</b>
+            </div>
+            <div className="block">
+              RFOF-Adresse (24 W): <b>{rfof24 || "-"}</b>
+            </div>
+            <div className="block">
+              TON: <b>{tonAddress || "nicht verbunden"}</b>
+            </div>
+            <div className="block">
+              EVM (ETH): <b>{evmAddress || "nicht verbunden"}</b>
+            </div>
+            <div className="block">
+              SOL: <b>{solAddress || "nicht verbunden"}</b>
+            </div>
+            {["12", "24"].map((words) => (
+              <div className="phrase-block" key={words}>
+                <h3>
+                  {words}-Wörter-Phrase (RFOF-Adresse {words === "12" ? "1" : "2"})
+                </h3>
+                <form onSubmit={(event) => revealPhrase(event, words)}>
+                  <label>
+                    Wallet-Passwort
+                    <input name="password" type="password" autoComplete="current-password" required />
+                  </label>
+                  <button type="submit">RFOF-Phrase einsehen</button>
+                </form>
+                {phrase[words] && <pre className="phrase-box">{phrase[words]}</pre>}
+              </div>
+            ))}
+            {walletMsg && <div className={walletOk ? "result ok" : "result err"}>{walletMsg}</div>}
+          </section>
+        )}
+
         <section className="card">
           <h2>Wallet-Adressen</h2>
           <div className="block">
-            Account: <b>{identity.account || "-"}</b>
+            Account: <b>{identity.account || session}</b>
           </div>
           {[
-            ["RFOF (12 W)", identity.rfof12],
-            ["RFOF (24 W)", identity.rfof24],
-            ["TON", identity.ton],
-            ["EVM (ETH)", identity.evm],
-            ["SOL", identity.sol],
+            ["RFOF (12 W)", rfof12],
+            ["RFOF (24 W)", rfof24],
+            ["TON", tonAddress],
+            ["EVM (ETH)", evmAddress],
+            ["SOL", solAddress],
           ].map(([name, value]) => (
             <div className="block" key={name}>
               {name}: <b>{value || "nicht verbunden"}</b>
             </div>
           ))}
+          {walletMsg && <div className={walletOk ? "result ok" : "result err"}>{walletMsg}</div>}
         </section>
 
         <section className="card">
