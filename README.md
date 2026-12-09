@@ -333,6 +333,63 @@ Getestet (`node --test web/connect/`, 7 Tests, auch in CI): Masken-Stabilität,
 Register/Login-Flow inkl. 409, Session-Header nur bei auth-Dosen, Pfad-Param-
 Encoding, Logout serverseitig + lokal, Box-Proxy-Modus.
 
+## Ökosystem-Ordnung: verbinden statt ersetzen
+
+Grundsatz: Alles, was bereits da ist, bleibt. Jede neue Fähigkeit wird
+**parallel zum Alten** angeschlossen — Serverless ∥ Serverfull, RFOF Connect
+∥ bestehende Logins, Kabel-Box ∥ direkte Node-Zugriffe. Nichts wird ersetzt
+oder abgeschaltet; fällt ein Bein aus, tragen die anderen weiter. So entsteht
+stetig mehr, und das Netz wird mit jedem Anschluss stabiler.
+
+### Repos des Ökosystems
+
+| # | Repo | Rolle | Deployment | Auth-Status |
+|---|------|-------|------------|-------------|
+| 1 | rfof-mining-blockchain | Zentrum: PoWS-Kette (Go), Wallet-UI, SDK/ABI, Quelle des RFOF-Connect-Steckers | Pages + eigene Node | eigen (on-chain PBKDF2) + Google/GitHub/Telegram/Microsoft |
+| 2 | TGRAM | Telegram Mini App: Trading, Launchpad, Mining, Stars, KI-Gateway, Kabel-Box | Vercel + Pages | Supabase (eigen + GitHub/MS/Google) + Telegram initData + TON-Proof |
+| 3 | TON-Coin | TON-dApp-Fundament: TonConnect, Swap, Launchpad, Global Profile API | Pages + Vercel (`profile.py`) | Telegram initData + GitHub Device-Flow |
+| 4 | rfof-network.github.ton | PRAI-Hub: Auth, BIP39, KI-Chat, RBAC, Tokenizer, Contracts | Pages | eigen (AuthManager) + OAuth; RFOF-gekoppelt |
+| 5 | RFOF-NETWORK.github.io | KI-Bild-Hub & virtuelle Sandbox | Pages | statisch |
+| 6 | PRAI-MTK-NEC | AI-Studio-App (Gemini) + rApp-Center + Alchemy-Node-Demo | Pages/Vercel | offen |
+| 7 | RFOF-NETWORK-CORE | Android-Basis-App + frontend + contracts | APK/Pages | Skeleton |
+| 8 | MajoranaQubitBytes- | Quantum-Android-Skeleton | APK | Skeleton |
+
+### Gemeinsamkeiten (Design unterschiedlich, Substanz gleich)
+
+1. **Settings/Profil als alles-umfassende Ansicht** — Maske, Sessions,
+   Wallets, Phrasen, API/Doku hängen in jeder Website an diesem einen Ort.
+2. **Maske statt Identität** — `anonym-<hex>`, `tg<hex>`, `rfof-<hex12>`;
+   E-Mails werden nie angezeigt oder gespeichert.
+3. **Telegram-Identität über initData-HMAC** (WebAppData-Schema,
+   konstantzeit, 24 h Frische) in TGRAM und TON-Coin.
+4. **TON Connect + ton_proof** (TGRAM, TON-Coin) — korrekt, unangetastet.
+5. **Serverless ∥ Serverfull** — statisches Frontend plus eigene Autorität;
+   fällt eins aus, bleibt die Plattform live.
+6. **Session mit TTL + CSRF + Lockout** — 15 min/5 Versuche (Hub),
+   24 h `X-RFOF-Session` (Node), 30 d `tgw1.`-HMAC (TGRAM),
+   `rfof.connect.v1` (Stecker).
+7. **Dieselbe Krypto-Palette** — PBKDF2 (210k), SHA-256/512, HMAC
+   konstantzeit, AES-256-GCM, BIP39.
+8. **Härtungs-Grundgerüst** — CORS-Allowlists, Rate-Limits, Body-Caps,
+   `.env` ignoriert (`.env.example` append-only), Security-CI.
+9. **Cells & App-Center-Muster** — BOC-Cells im Zentrum, `cells.ts`
+   (TON-Coin), App-Verzeichnisse als eigene Views (rApp-Center,
+   Mini-App-Tabs, Hub-`apps/`).
+
+### Entwickler-Grad je Repo-Website
+
+| Grad | Kriterium | Erfüllt |
+|------|-----------|---------|
+| 1 | Statische Website + CI/Pages + Repo-Hygiene | alle 8 |
+| 2 | + Auth (eigen oder fremd, CSRF/Lockout) | 1, 2, 3, 4 |
+| 3 | + Settings/Profil mit Maske + Session-Sichtbarkeit | 1, 2, 4 |
+| 4 | + vereinheitlichte Session (RFOF Connect, `rfof.connect.v1`) | 1 (Quelle), 2, 4 |
+| 5 | + Kettendaten live (Node/ABI-Sockets, Cells, Transfers) | 1 (voll), 2 (via Box), 3 (TonConnect) |
+
+Grad 1 → 4 ist mit dem einen RFOF-Connect-Stecker erreichbar, ohne Design
+oder Theming anzutasten: jede Website behält ihr Gesicht, alle sprechen
+dieselbe Session-Sprache.
+
 ## RFOF-SDK und ABI
 
 Schlüsselfertige Entwickler-Infrastruktur: das SDK [`sdk/js/`](sdk/js/README.md)
