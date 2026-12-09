@@ -616,6 +616,30 @@ Go-Bibliothek für die Node.
   verlinkt; Wallet-UI und TON-Coin teilen dasselbe Non-Custodial-Prinzip
   (Signieren nur nach expliziter Freigabe des Users).
 
+### RFOF-NETWORK/TGRAM (Telegram-Launchpad, Mini-App-Plattform)
+
+- [TGRAM](https://github.com/RFOF-NETWORK/TGRAM) — Telegram-Mini-App-Plattform
+  der Organisation, live unter
+  [rfof-network.github.io/TGRAM/app/index.html](https://rfof-network.github.io/TGRAM/app/index.html).
+  Einbettungsmuster: die TON-Coin dApp läuft als **sandboxed iframe**
+  (`allow-scripts allow-same-origin allow-forms allow-popups`, lazy
+  `data-src`, `referrerpolicy="no-referrer"`) im Launchpad-Pane
+  „TON-Coin dApp" — genau dieses Muster ist der vorgesehene Weg, die
+  RFOF-Wallet-UI später als Mini-App-Pane einzubetten.
+- Serverlose API unter `api/`: `stars.js` (Telegram-Stars-Zahlungsjournal,
+  XTR-Rechnungen + Erstattungen via PostgreSQL-`DATABASE_URL` und
+  Webhook-Secret, Sync über `scripts/sync-star-history.js`), `_tonproof.js`
+  (TON Proof), `_liteserver.js`, `_cells.js` (Cell-Speicher), `profile.js`
+  (Profil-API) und Copilot/KI-Module.
+- Bekannter Stand: das `tonconnect-manifest.json` im TGRAM-Root ist ein
+  Platzhalter (`url: https://github.io`) und muss vor echtem
+  TON-Connect-Einsatz auf die echte Mini-App-URL umgestellt werden —
+  gleiche Regel wie im RFOF-Hauptrepo (Manifest-URL ohne Trailing Slash,
+  erreichbares `iconUrl`).
+- Relevanz für RFOF: das Launchpad ist die Distributionsoberfläche für
+  Mini-Apps (Tabs/Panes statt Bottom-Nav); die RFOF-Wallet-UI nutzt denselben
+  Telegram-Mini-App-Ansatz mit eigener Bottom-Navigation.
+
 ## Stand bezogen auf die Roadmap (konzept.md, Abschnitt 7)
 
 - ✅ Phase 1: Whitepaper/Tokenomics (`docs/konzept.md`, `token`-Paket, `tokenomics`-CLI)

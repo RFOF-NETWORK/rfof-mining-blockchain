@@ -23,6 +23,13 @@ const DEFAULT_APPS = [
     builtIn: true,
   },
   {
+    id: "app-built-in-tgram",
+    name: "TGRAM Launchpad",
+    url: "https://rfof-network.github.io/TGRAM/app/index.html",
+    desc: "Telegram-Mini-App mit TON-Coin-Embedding",
+    builtIn: true,
+  },
+  {
     id: "app-built-in-tonapi",
     name: "TON API Explorer",
     url: "https://tonapi.io/",
