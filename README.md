@@ -201,6 +201,33 @@ sinkender Anteil.
 | 20 | Argon2id (alternativer KDF) | Passwort-Hashing-Option | Node + Client | geplant |
 | 21 | BLAKE3 | optionales Cell-Hashing | `crates/rfof-core` | geplant |
 | 22 | CRC32C in BOC-Container | Cell-Integrität | `node/cell` | geplant |
+| 23 | HMAC-SHA256 (konstantzeit-Verify) | Nachrichten-Authentizität off-chain | SDK (`sdk/js`) + Client | implementiert |
+| 24 | SHA-512 | Hashing off-chain | SDK (`sdk/js`) | implementiert |
+| 25 | ECDSA P-256 (SHA-256) | Signaturen off-chain (Messages, Auth) | SDK (`sdk/js`) | implementiert |
+| 26 | RSA-OAEP-3072 (SHA-256) | Asymmetrische Verschlüsselung | SDK (`sdk/js`) | implementiert |
+| 27 | ECDH P-256 + HKDF + AES-256-GCM (Sealed Box) | Hybrid-Verschlüsselung ohne Vorab-Secret | SDK (`sdk/js`) | implementiert |
+
+## API & Docs (in der App)
+
+Nach dem Login zeigt die Wallet-UI unter **API & Docs** alle 14 Endpunkte der
+Node-API aus der ABI (`sdk/abi/rfof-abi.json`) — mit Beschreibung, Parametern
+und Ausführen-Button direkt in der App. Wer das System nutzt, kann die API
+damit live benutzen, ohne selbst zu codieren. Dieselben Endpunkte sind im SDK
+als Methoden vorhanden (`client.storageStore(...)` usw.).
+
+## Serverless + Serverfull parallel
+
+Die Plattform läuft doppelt:
+
+- **Serverfull (on-chain)**: Go-Node liefert REST-API, Blocks, Storage-Contract,
+  Accounts on-chain in der eigenen Cloud (TLS 1.3).
+- **Serverless (offchain)**: läuft alles clientseitig im Browser — BIP39-Wallet,
+  AES-256-GCM-Phrase-Vault, RBOC-Cells, Signatur- und Verschlüsselungsprimitive
+  (SDK/WebCrypto) sowie der Offchain-Auth-Fallback über localStorage.
+
+Die Wallet-UI zeigt oben den aktiven Modus als Badge an. Fällt die Node aus,
+schaltet die App automatisch auf Serverless um und bleibt live — Wallet,
+Docs und Kryptografie funktionieren ohne Server weiter.
 
 ## React-Wallet
 

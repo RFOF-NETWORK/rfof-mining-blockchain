@@ -97,3 +97,38 @@ npm test
 11 Tests: Go-Quervektoren für RBOC (Encode/Decode/Hashes), BIP39 12/24,
 deterministische Adressableitung, AES-256-GCM-Roundtrip, ABI-Konsistenz
 gegen `rfof-abi.json`, Go-integer-exakte `rentPrice`, Client gegen Mock-HTTP-Server.
+
+## Verschlüsselungs- und Signaturprimitive (serverless)
+
+Alle Primitive laufen rein clientseitig über WebCrypto — ohne Server nutzbar:
+
+```js
+import {
+  signHmac, verifyHmac, generateSigningKeys, signData, verifyData,
+  generateEncryptionKeys, encryptAsymmetric, decryptAsymmetric,
+  sealTo, openSeal, sha512,
+} from "@rfof-network/sdk/crypto";
+
+const sig = await signHmac(key, data);
+await verifyHmac(key, data, sig);
+
+const { privateKey, publicKey } = await generateSigningKeys();
+const s = await signData(privateKey, data);
+await verifyData(publicKey, data, s);
+
+const { privateKey: sk, publicKey: pk } = await generateEncryptionKeys();
+const c = await encryptAsymmetric(pk, data);
+await decryptAsymmetric(sk, c);
+
+const sealed = await sealTo(pk, data);
+await openSeal(sk, sealed);
+```
+
+- **HMAC-SHA256**: Nachrichten-Authentizität (Verify in konstanter Zeit)
+- **ECDSA P-256**: Signaturen (z. B. Auth-Nachrichten)
+- **RSA-OAEP-3072**: asymmetrische Verschlüsselung
+- **Sealed Box** (`sealTo`/`openSeal`): ECDH P-256 + HKDF-SHA256 +
+  AES-256-GCM — verschlüsseln an einen Empfänger ohne Vorab-Secret
+- **SHA-512**: zusätzliches Hashing
+
+Damit sind 24 bewährte Verfahren implementiert (Matrix im Repo-README).

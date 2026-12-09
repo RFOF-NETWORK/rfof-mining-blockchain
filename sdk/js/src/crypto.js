@@ -153,3 +153,140 @@ export async function decryptPhrase(password, envelope) {
   );
   return new TextDecoder().decode(data);
 }
+
+export async function sha512(bytes) {
+  return new Uint8Array(await crypto.subtle.digest("SHA-512", bytes));
+}
+
+export async function signHmac(keyBytes, data) {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    keyBytes,
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  return new Uint8Array(await crypto.subtle.sign("HMAC", key, data));
+}
+
+export async function verifyHmac(keyBytes, data, signature) {
+  const expected = await signHmac(keyBytes, data);
+  if (expected.length !== signature.length) return false;
+  let diff = 0;
+  for (let i = 0; i < expected.length; i++) diff |= expected[i] ^ signature[i];
+  return diff === 0;
+}
+
+export async function generateSigningKeys() {
+  return crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, [
+    "sign",
+    "verify",
+  ]);
+}
+
+export async function signData(privateKey, data) {
+  return new Uint8Array(
+    await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, privateKey, data)
+  );
+}
+
+export async function verifyData(publicKey, data, signature) {
+  return crypto.subtle.verify(
+    { name: "ECDSA", hash: "SHA-256" },
+    publicKey,
+    signature,
+    data
+  );
+}
+
+export async function encryptAsymmetric(publicKey, data) {
+  return crypto.subtle.encrypt(
+    { name: "RSA-OAEP" },
+    publicKey,
+    data
+  );
+}
+
+export async function decryptAsymmetric(privateKey, cipher) {
+  return crypto.subtle.decrypt(
+    { name: "RSA-OAEP" },
+    privateKey,
+    cipher
+  );
+}
+
+export async function generateEncryptionKeys() {
+  return crypto.subtle.generateKey(
+    {
+      name: "RSA-OAEP",
+      modulusLength: 3072,
+      publicExponent: new Uint8Array([1, 0, 1]),
+      hash: "SHA-256",
+    },
+    true,
+    ["encrypt", "decrypt"]
+  );
+}
+
+export async function sealTo(recipientPublicKey, data) {
+  const ephemeral = await crypto.subtle.generateKey(
+    { name: "ECDH", namedCurve: "P-256" },
+    true,
+    ["deriveKey", "deriveBits"]
+  );
+  const aes = await deriveSealKey(ephemeral.privateKey, recipientPublicKey);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const cipher = new Uint8Array(
+    await crypto.subtle.encrypt({ name: "AES-GCM", iv }, aes, data)
+  );
+  return {
+    v: 1,
+    kdf: "ECDH-P256-HKDF-SHA256",
+    cipher: "AES-256-GCM",
+    ephemeralPublicKey: toB64(
+      new Uint8Array(await crypto.subtle.exportKey("raw", ephemeral.publicKey))
+    ),
+    iv: toB64(iv),
+    data: toB64(cipher),
+  };
+}
+
+export async function openSeal(recipientPrivateKey, sealed) {
+  const ephemeralPublicKey = await crypto.subtle.importKey(
+    "raw",
+    fromB64(sealed.ephemeralPublicKey),
+    { name: "ECDH", namedCurve: "P-256" },
+    true,
+    []
+  );
+  const aes = await deriveSealKey(recipientPrivateKey, ephemeralPublicKey);
+  const plain = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv: fromB64(sealed.iv) },
+    aes,
+    fromB64(sealed.data)
+  );
+  return new Uint8Array(plain);
+}
+
+async function deriveSealKey(privateKey, peerPublicKey) {
+  const shared = await crypto.subtle.deriveBits(
+    { name: "ECDH", public: peerPublicKey },
+    privateKey,
+    256
+  );
+  const hkdf = await crypto.subtle.importKey("raw", shared, "HKDF", false, [
+    "deriveKey",
+  ]);
+  return crypto.subtle.deriveKey(
+    {
+      name: "HKDF",
+      hash: "SHA-256",
+      salt: new Uint8Array(0),
+      info: new TextEncoder().encode("RFOF/seal/v1"),
+    },
+    hkdf,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt", "decrypt"]
+  );
+}

@@ -7,10 +7,22 @@
     "consensus": "PoWS (Proof of Work & Stake)",
     "cellFormat": "RBOC",
     "networks": {
-      "rfof": ["test", "main"],
-      "ton": ["test", "main"],
-      "eth": ["test", "main"],
-      "sol": ["test", "main"]
+      "rfof": [
+        "test",
+        "main"
+      ],
+      "ton": [
+        "test",
+        "main"
+      ],
+      "eth": [
+        "test",
+        "main"
+      ],
+      "sol": [
+        "test",
+        "main"
+      ]
     }
   },
   "ops": [
@@ -18,26 +30,58 @@
       "name": "store",
       "kind": 0,
       "fields": [
-        { "name": "owner", "type": "string", "pattern": "^[A-Za-z0-9_-]{2,32}$" },
-        { "name": "data", "type": "bytes", "encoding": "base64", "maxSize": 1023 },
-        { "name": "blocks", "type": "uint64", "default": 100 }
+        {
+          "name": "owner",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{2,32}$"
+        },
+        {
+          "name": "data",
+          "type": "bytes",
+          "encoding": "base64",
+          "maxSize": 1023
+        },
+        {
+          "name": "blocks",
+          "type": "uint64",
+          "default": 100
+        }
       ]
     },
     {
       "name": "rent",
       "kind": 1,
       "fields": [
-        { "name": "owner", "type": "string", "pattern": "^[A-Za-z0-9_-]{2,32}$" },
-        { "name": "address", "type": "bytes32", "encoding": "hex" },
-        { "name": "blocks", "type": "uint64" }
+        {
+          "name": "owner",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{2,32}$"
+        },
+        {
+          "name": "address",
+          "type": "bytes32",
+          "encoding": "hex"
+        },
+        {
+          "name": "blocks",
+          "type": "uint64"
+        }
       ]
     },
     {
       "name": "register",
       "kind": 2,
       "fields": [
-        { "name": "username", "type": "string", "pattern": "^[A-Za-z0-9_-]{2,32}$" },
-        { "name": "record", "type": "AccountRecord", "embedded": "on-chain cell" }
+        {
+          "name": "username",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{2,32}$"
+        },
+        {
+          "name": "record",
+          "type": "AccountRecord",
+          "embedded": "on-chain cell"
+        }
       ]
     }
   ],
@@ -82,11 +126,26 @@
       "source": "contracts/StorageCell.tact",
       "funcSource": "contracts/StorageCell.fc",
       "messages": {
-        "StoreCell": ["data: Slice", "prepaidBlocks: Int"],
-        "RentCell": ["address: Int", "blocks: Int"],
-        "StorageChallenge": ["address: Int", "seed: Int"],
-        "StorageProof": ["address: Int", "seed: Int", "proof: Int"],
-        "WithdrawFees": ["amount: Int"]
+        "StoreCell": [
+          "data: Slice",
+          "prepaidBlocks: Int"
+        ],
+        "RentCell": [
+          "address: Int",
+          "blocks: Int"
+        ],
+        "StorageChallenge": [
+          "address: Int",
+          "seed: Int"
+        ],
+        "StorageProof": [
+          "address: Int",
+          "seed: Int",
+          "proof: Int"
+        ],
+        "WithdrawFees": [
+          "amount: Int"
+        ]
       }
     }
   ],
@@ -97,8 +156,253 @@
     "atRest": "AES-256-GCM, key = PBKDF2-HMAC-SHA256(password, 16B salt, 210000 iterations), 12B IV"
   },
   "api": {
-    "auth": ["POST /api/account/register", "POST /api/account/login", "GET /api/account/me", "POST /api/account/logout", "POST /api/account/oauth"],
-    "chain": ["GET /api/chaininfo", "GET /api/blocks", "GET /api/balance/{id}", "POST /api/mine", "POST /api/stake"],
-    "storage": ["POST /api/storage/store", "POST /api/storage/rent", "POST /api/storage/prove", "GET /api/storage/list"]
+    "auth": [
+      "POST /api/account/register",
+      "POST /api/account/login",
+      "GET /api/account/me",
+      "POST /api/account/logout",
+      "POST /api/account/oauth"
+    ],
+    "chain": [
+      "GET /api/chaininfo",
+      "GET /api/blocks",
+      "GET /api/balance/{id}",
+      "POST /api/mine",
+      "POST /api/stake"
+    ],
+    "storage": [
+      "POST /api/storage/store",
+      "POST /api/storage/rent",
+      "POST /api/storage/prove",
+      "GET /api/storage/list"
+    ],
+    "endpoints": [
+      {
+        "name": "accountRegister",
+        "method": "POST",
+        "path": "/api/account/register",
+        "group": "auth",
+        "auth": false,
+        "params": [
+          {
+            "name": "username",
+            "in": "body",
+            "type": "string"
+          },
+          {
+            "name": "password",
+            "in": "body",
+            "type": "string"
+          }
+        ],
+        "description": "Neuen Account anlegen (on-chain in der eigenen Cloud; Rate-Limit 10/Minute)."
+      },
+      {
+        "name": "accountLogin",
+        "method": "POST",
+        "path": "/api/account/login",
+        "group": "auth",
+        "auth": false,
+        "params": [
+          {
+            "name": "username",
+            "in": "body",
+            "type": "string"
+          },
+          {
+            "name": "password",
+            "in": "body",
+            "type": "string"
+          }
+        ],
+        "description": "Anmelden; liefert Session-Token (Header X-RFOF-Session, 24 h TTL)."
+      },
+      {
+        "name": "accountMe",
+        "method": "GET",
+        "path": "/api/account/me",
+        "group": "auth",
+        "auth": true,
+        "params": [],
+        "description": "Angemeldeten Account abfragen."
+      },
+      {
+        "name": "accountLogout",
+        "method": "POST",
+        "path": "/api/account/logout",
+        "group": "auth",
+        "auth": true,
+        "params": [],
+        "description": "Session beenden."
+      },
+      {
+        "name": "accountOauth",
+        "method": "POST",
+        "path": "/api/account/oauth",
+        "group": "auth",
+        "auth": false,
+        "params": [
+          {
+            "name": "provider",
+            "in": "body",
+            "type": "string"
+          },
+          {
+            "name": "code",
+            "in": "body",
+            "type": "string"
+          }
+        ],
+        "description": "Social-Login-Tausch (Google/GitHub/Telegram/Microsoft); 501 bis Client-IDs konfiguriert sind."
+      },
+      {
+        "name": "chainInfo",
+        "method": "GET",
+        "path": "/api/chaininfo",
+        "group": "chain",
+        "auth": false,
+        "params": [],
+        "description": "Höhe, Difficulty, Cell-Zähler, Ecosystem-Fund, Burned."
+      },
+      {
+        "name": "blocks",
+        "method": "GET",
+        "path": "/api/blocks",
+        "group": "chain",
+        "auth": false,
+        "params": [],
+        "description": "Alle Blöcke mit Proposer, Ops, PoWS-Score, CellRoot."
+      },
+      {
+        "name": "balance",
+        "method": "GET",
+        "path": "/api/balance/{id}",
+        "group": "chain",
+        "auth": false,
+        "params": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string"
+          }
+        ],
+        "description": "RFOF-Guthaben eines Accounts."
+      },
+      {
+        "name": "mine",
+        "method": "POST",
+        "path": "/api/mine",
+        "group": "chain",
+        "auth": false,
+        "params": [
+          {
+            "name": "account",
+            "in": "body",
+            "type": "string"
+          }
+        ],
+        "description": "Mining-Versuch (PoWS): weight * 2^leading_zero_bits(hash)."
+      },
+      {
+        "name": "stake",
+        "method": "POST",
+        "path": "/api/stake",
+        "group": "chain",
+        "auth": false,
+        "params": [
+          {
+            "name": "account",
+            "in": "body",
+            "type": "string"
+          },
+          {
+            "name": "amount",
+            "in": "body",
+            "type": "number"
+          }
+        ],
+        "description": "Stake setzen (erhöht das PoWS-Gewicht)."
+      },
+      {
+        "name": "storageStore",
+        "method": "POST",
+        "path": "/api/storage/store",
+        "group": "storage",
+        "auth": false,
+        "params": [
+          {
+            "name": "owner",
+            "in": "body",
+            "type": "string"
+          },
+          {
+            "name": "data",
+            "in": "body",
+            "type": "string",
+            "format": "base64"
+          },
+          {
+            "name": "blocks",
+            "in": "body",
+            "type": "number"
+          }
+        ],
+        "description": "Cell speichern und Cloud-Speicher mieten (Preis = 10 * blocks / 100)."
+      },
+      {
+        "name": "storageRent",
+        "method": "POST",
+        "path": "/api/storage/rent",
+        "group": "storage",
+        "auth": false,
+        "params": [
+          {
+            "name": "owner",
+            "in": "body",
+            "type": "string"
+          },
+          {
+            "name": "address",
+            "in": "body",
+            "type": "string"
+          },
+          {
+            "name": "blocks",
+            "in": "body",
+            "type": "number"
+          }
+        ],
+        "description": "Miete für eine bestehende Cell verlängern."
+      },
+      {
+        "name": "storageProve",
+        "method": "POST",
+        "path": "/api/storage/prove",
+        "group": "storage",
+        "auth": false,
+        "params": [
+          {
+            "name": "address",
+            "in": "body",
+            "type": "string"
+          },
+          {
+            "name": "seed",
+            "in": "body",
+            "type": "string"
+          }
+        ],
+        "description": "PoST-Verfügbarkeitsbeweis für eine Cell stellen."
+      },
+      {
+        "name": "storageList",
+        "method": "GET",
+        "path": "/api/storage/list",
+        "group": "storage",
+        "auth": false,
+        "params": [],
+        "description": "Alle gespeicherten Cells mit Owner, Größe, Ablauf-Block."
+      }
+    ]
   }
 }
