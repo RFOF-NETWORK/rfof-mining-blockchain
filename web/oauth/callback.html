@@ -13,26 +13,33 @@
   <p id="status">Zurueck vom Anbieter ...</p>
   <script>
     (function () {
-      var params = new URLSearchParams(window.location.search);
-      var provider = params.get("state") || "";
+      var query = new URLSearchParams(window.location.search);
+      var fragment = window.location.hash.length > 1
+        ? new URLSearchParams(window.location.hash.slice(1))
+        : new URLSearchParams();
+      function get(name) {
+        return query.get(name) !== null ? query.get(name) : fragment.get(name);
+      }
+      var provider = get("state") || "";
       var dot = provider.indexOf(".");
       if (dot > 0) provider = provider.slice(0, dot);
-      if (!provider && window.location.hash.indexOf("tg_auth_result=") === 1) provider = "telegram";
-      var code = params.get("code");
-      var error = params.get("error_description") || params.get("error");
+      if (!provider && (get("tg_auth_result") !== null || fragment.get("tg_auth_result") !== null)) {
+        provider = "telegram";
+      }
+      var code = get("code");
+      var error = get("error_description") || get("error");
       var user = null;
-      var hashMatch = /tg_auth_result=([^&]+)/.exec(window.location.hash);
-      if (hashMatch) {
+      var tgResult = get("tg_auth_result");
+      if (tgResult !== null) {
         try {
-          var b64 = hashMatch[1].replace(/-/g, "+").replace(/_/g, "/");
-          user = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b64), function (c) { return c.charCodeAt(0); })));
+          user = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(tgResult.replace(/-/g, "+").replace(/_/g, "/")), function (c) { return c.charCodeAt(0); })));
         } catch (err) {
           error = error || "Telegram-Daten unlesbar";
         }
       }
       if (window.opener) {
         window.opener.postMessage(
-          { type: "rfof-oauth", provider: provider, code: code, user: user, error: error, state: params.get("state") },
+          { type: "rfof-oauth", provider: provider, code: code, user: user, error: error, state: get("state") },
           window.location.origin
         );
       }
