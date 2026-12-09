@@ -127,6 +127,10 @@ export default function App() {
     setWalletMsg(text);
   }
 
+  function short(addr) {
+    return addr && addr.length > 14 ? addr.slice(0, 6) + "…" + addr.slice(-4) : addr;
+  }
+
   async function connectTon() {
     if (tonAddress) {
       setConnectMsg("TON bereits verbunden: " + tonAddress);
@@ -139,7 +143,11 @@ export default function App() {
           manifestUrl: new URL("../../tonconnect-manifest.json", window.location.href).toString(),
         });
         tonConnectUI.onStatusChange((wallet) => {
-          setTonAddress(wallet ? wallet.account.address : "");
+          const addr = wallet && wallet.account ? wallet.account.address : "";
+          setTonAddress(addr);
+          if (addr) {
+            setConnectMsg("TON verbunden: " + addr);
+          }
         });
       }
       setConnectMsg("TON Connect geöffnet - Wallet im Modal auswählen …");
@@ -162,6 +170,13 @@ export default function App() {
       const accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
       setEvmAddress(accounts[0] || "");
       setConnectMsg("Web3 verbunden: " + (accounts[0] || ""));
+      if (!window.ethereum._rfofBound) {
+        window.ethereum._rfofBound = true;
+        window.ethereum.on?.("accountsChanged", (accs) => {
+          setEvmAddress(accs[0] || "");
+          if (accs[0]) setConnectMsg("Web3-Konto gewechselt: " + short(accs[0]));
+        });
+      }
     } catch (err) {
       setConnectMsg("Web3-Verbindung abgelehnt: " + (err.message || err.code), true);
     }
@@ -420,6 +435,14 @@ export default function App() {
               {name}: <b>{value || "nicht verbunden"}</b>
             </div>
           ))}
+          <div className="target-row">
+            {["Balance", "Senden", "Empfangen", "QR-Scan", "Swap"].map((t) => (
+              <button className="target-btn" type="button" disabled key={t} title="Geplantes Feature">
+                {t}
+              </button>
+            ))}
+          </div>
+          <div className="block muted">Wallet-Aktionen: Ziel-Roadmap (siehe README)</div>
           {walletMsg && <div className={walletOk ? "result ok" : "result err"}>{walletMsg}</div>}
         </section>
 

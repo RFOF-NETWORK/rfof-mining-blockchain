@@ -253,3 +253,25 @@ footer {
 }
 
 .gate-link:hover { text-decoration: underline; }
+
+.target-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.target-btn {
+  opacity: 0.55;
+  cursor: not-allowed;
+  border: 1px dashed var(--border, #3a4a5a);
+  border-radius: 8px;
+  padding: 6px 12px;
+  background: transparent;
+  color: inherit;
+}
+
+.block.muted {
+  opacity: 0.6;
+  font-size: 0.85em;
+}

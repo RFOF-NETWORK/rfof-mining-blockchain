@@ -5,6 +5,94 @@ und Cloud-Speicher-Erzeugung gleichzeitig** passieren — PoW und PoS verschmelz
 zu einem einzigen Konsens (**PoWS: Proof of Work & Stake**), und alle Daten
 liegen als **inhaltadressierbare Cells** (BOC-Format, TON-inspiriert).
 
+## ASCII-Übersichten: Was steht — und was kommt als Nächstes
+
+### Systemarchitektur (jetzt)
+
+```
+                        ┌─────────────────────────────────────────┐
+                        │              RFOF PoWS-Prototyp          │
+                        └─────────────────────────────────────────┘
+
+   Browser (Client, serverless)                Go-Node (serverfull)
+  ┌───────────────────────────┐   REST/TLS   ┌───────────────────────────┐
+  │  index.html (Login-Gate)  │  ──────────▶ │  /api/account/*  (OAuth)  │
+  │   ├─ OAuth: Google (GIS)  │              │   ├─ Telegram-HMAC-Verify │
+  │   ├─ Microsoft (PKCE)     │              │   └─ GitHub-Code-Exchange │
+  │   ├─ Telegram (Widget)    │              │  /api/blocks  /api/mine   │
+  │   └─ 12/24-Wörter-Phrasen │              │  /api/stake               │
+  │  web/wallet-ui (React)    │              │  /api/storage/*  (Cells)  │
+  │   ├─ BIP39 → rfof1-Adress │              ├───────────────────────────┤
+  │   ├─ AES-256-GCM Vault    │              │  chain  pows  cell  token │
+  │   ├─ TON / Web3 / SOL     │              │  SHA3-256-CellRoot        │
+  │   └─ API & Docs-Runner    │              │  PBKDF2-Accounts (210k)   │
+  └───────────────────────────┘              └───────────────────────────┘
+        ▲ Node fällt aus? ▲                        ▲ eigene Cloud (on-chain) ▲
+        └── Offchain-Fallback: alles bleibt live ──┘
+```
+
+### Wallet-Panel: funktioniert jetzt vs. Ziel
+
+```
+  ┌───────────────────────── JETZT ✅ ─────────────────────┐
+  │  Topbar                                                │
+  │  [TON Connect] [Web3/MetaMask] [Solana/Phantom]        │
+  │  [⚙ Einstellungen]                    [Abmelden]       │
+  │────────────────────────────────────────────────────────│
+  │  Wallet-Adressen                                       │
+  │   ✅ RFOF (12 W)  rfof1q…   (BIP39, Settings-reveal)   │
+  │   ✅ RFOF (24 W)  rfof1q…   (BIP39, Settings-reveal)   │
+  │   ✅ TON             (TonConnect-Modal, Manifest ok)   │
+  │   ✅ EVM (ETH)       (eth_requestAccounts)             │
+  │   ✅ SOL             (Phantom connect)                 │
+  │   ✅ API & Docs     (14 Endpunkte, direkt ausführbar)  │
+  └────────────────────────────────────────────────────────┘
+
+  ┌───────────────────────── ZIEL ⬜ ──────────────────────┐
+  │  Wallet-Aktionen (Buttons angelegt, Features folgen)   │
+  │   ⬜ Balance      Salden je Kette anzeigen             │
+  │   ⬜ Senden       Transfer aus der App heraus          │
+  │   ⬜ Empfangen    Adresse + QR zeigen                  │
+  │   ⬜ QR-Scan      Kamera-Scan für Adressen             │
+  │   ⬜ Swap         DEX-Integration (STON.fi/DeDust)     │
+  └────────────────────────────────────────────────────────┘
+```
+
+### OAuth-Login-Flow (jetzt)
+
+```
+   Login-Gate (index.html)
+   ┌────────────────────────────────────────────────────┐
+   │  [Google GIS]   [GitHub App]   [Telegram]  [MSFT]  │
+   └───────┬──────────────────┬─────────────┬───────────┘
+           │ JWT (RS256)      │ code        │ user + hash
+           ▼                  ▼             ▼
+   Browser-Verify       Node: /api/account/oauth  ──▶  HMAC-SHA256-Verify
+   (aud/iss/exp,        Code→Token (GITHUB_CLIENT_    (TELEGRAM_BOT_TOKEN,
+   Google-JWKS)         SECRET, Server-Env)           SHA-256-Bot-Token)
+           │                  │                        │
+           └──────────────────┴────────────────────────┘
+                              ▼
+              Maske anonym-<hex> → Auto-Phrasen (12+24)
+                              ▼
+              Redirect → web/wallet-ui (Topbar + Settings)
+```
+
+### PoWS-Mining-Loop (jetzt)
+
+```
+   Ops (Register/Store/Rent/Prove/Stake)
+        │
+        ▼
+   ┌─────────┐   Score = f(HashRate, Stake, Storage)   ┌──────────┐
+   │  Mempool │ ──────────────────────────────────────▶ │ Proposer │
+   └─────────┘                                         └────┬─────┘
+                                                            ▼
+   Cell (BOC, SHA3-256) ──▶ CellRoot ──▶ Block ──▶ Kette ──▶ /api/blocks
+                                              │
+   PoST-Challenge ──▶ Proof ──▶ Verfügbarkeitsbeweis der Cells
+```
+
 ## Repository-Struktur
 
 | Pfad | Sprache | Inhalt |
