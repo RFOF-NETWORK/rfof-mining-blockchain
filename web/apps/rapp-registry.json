@@ -1,0 +1,20 @@
+{
+  "version": "1.0.0",
+  "updatedAt": "2026-02-27",
+  "description": "Geteilter rApp-Katalog des RFOF-Oekosystems (Unified rApp Center). Consumer: rfof-mining-blockchain Wallet-UI, TGRAM Kabel-Box, PRAI-MTK-NEC rApp-Center. Apps mit builtIn=false sind User-Deployments (Launchpad: Mini Game + Token) und erscheinen im Center erst nach dem Voting (3 Stimmen); bis dahin existieren sie nur als Repo im Profil (lokal/global, privat/oeffentlich).",
+  "apps": [
+    { "id": "app-built-in-wallet", "name": "RFOF PoWS Wallet", "url": "https://rfof-network.github.io/rfof-mining-blockchain/web/wallet-ui/index.html", "desc": "Balance in $, Senden, QR, Swap, Sessions", "by": "RFOF-NETWORK", "source": "rfof-mining-blockchain", "builtIn": true },
+    { "id": "app-built-in-toncoin", "name": "TON-Coin dApp", "url": "https://rfof-network.github.io/TON-Coin/", "desc": "Non-custodiale TON-dApp (Schwesterrepo)", "by": "RFOF-NETWORK", "source": "ton-coin", "builtIn": true },
+    { "id": "app-built-in-tgram", "name": "TGRAM Launchpad", "url": "https://rfof-network.github.io/TGRAM/app/index.html", "desc": "Telegram-Mini-App mit TON-Coin-Embedding", "by": "RFOF-NETWORK", "source": "tgram", "builtIn": true },
+    { "id": "app-built-in-tonapi", "name": "TON API Explorer", "url": "https://tonapi.io/", "desc": "Accounts, Transaktionen, NFTs auf TON", "by": "tonkeeper", "source": "ton-ecosystem", "builtIn": true },
+    { "id": "app-built-in-dyor", "name": "DYOR.io", "url": "https://dyor.io/", "desc": "TON-Token-Analytics und Trust-Scores", "by": "DYOR-io", "source": "ton-ecosystem", "builtIn": true },
+    { "id": "app-built-in-stonfi", "name": "STON.fi DEX", "url": "https://ston.fi/", "desc": "Swaps im TON-Oekosystem", "by": "ston-fi", "source": "ton-ecosystem", "builtIn": true },
+    { "id": "app-built-in-tonvote", "name": "ton.vote Governance", "url": "https://ton.vote/", "desc": "On-Chain-Governance-Muster (Orbs)", "by": "orbs-network", "source": "ton-ecosystem", "builtIn": true },
+    { "id": "app-built-in-agents", "name": "TON AI Agents", "url": "https://agents.ton.org/getting-started#create-wallet", "desc": "Agentic Wallets mit Operator/Owner-Muster", "by": "ton-connect", "source": "ton-ecosystem", "builtIn": true },
+    { "id": "app-built-in-tondocs", "name": "TON Docs", "url": "https://docs.ton.org/contracts/standard/tokens/nft/comparison", "desc": "NFT/SBT-Standard-Vergleich (Referenz)", "by": "ton-blockchain", "source": "ton-ecosystem", "builtIn": true },
+    { "id": "app-built-in-tvmviewer", "name": "TVM Web Viewer", "url": "https://ton-blockchain.github.io/tvm-web-viewer/", "desc": "BOC/Cell-Inspektor im Browser", "by": "ton-blockchain", "source": "ton-ecosystem", "builtIn": true },
+    { "id": "app-built-in-verifier", "name": "TON Verifier", "url": "https://verifier.ton.org/", "desc": "Contract-Quellen verifizieren", "by": "ton-blockchain", "source": "ton-ecosystem", "builtIn": true },
+    { "id": "eu.de.rfof.prai-mtk-nec.banking-rapp", "name": "PRAI-MTK-NEC Banking rApp", "url": "https://rfof-network.github.io/PRAI-MTK-NEC/rApp-center/banking-rapp/web/index.html", "desc": "Banking-DB-rApp: IBAN (ISO13616) + START-Wallet + Escrow-Mapping", "by": "RFOF-NETWORK", "source": "prai-mtk-nec", "builtIn": true },
+    { "id": "app-built-in-tgram-miner", "name": "TGRAM Cell Miner", "url": "https://rfof-network.github.io/TGRAM/app/index.html", "desc": "Mini-Game: Zellen klicken, Hashrate upgraden (Launchpad-Muster)", "by": "RFOF-NETWORK", "source": "tgram", "builtIn": true }
+  ]
+}

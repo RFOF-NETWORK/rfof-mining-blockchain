@@ -24,7 +24,7 @@ import {
   fetchRfofHistory,
   fetchSwapQuote,
 } from "./actions.js";
-import { AppCenter, AiHub, GamingHub, ProfileHub } from "./hub.jsx";
+import { AppCenter, AiHub, GamingHub, ProfileHub, ProfileAppRepo } from "./hub.jsx";
 import abi from "../../../sdk/abi/rfof-abi.json";
 
 let tonConnectUI = null;
@@ -942,27 +942,18 @@ export default function App() {
         {settingsOpen && (
           <section className="card settings">
             <div className="settings-head">
-              {settingsView === "profile" ? (
-                <button type="button" className="settings-back" onClick={() => setSettingsView("main")}>← Einstellungen</button>
-              ) : (
-                <button type="button" className="settings-back" onClick={() => setSettingsView("profile")}>👤 Profil</button>
-              )}
+              <button
+                type="button"
+                className="settings-back"
+                onClick={() => {
+                  setSettingsOpen(false);
+                  setSettingsView("main");
+                  setTab("profil");
+                }}
+              >
+                👤 Profil-Website öffnen
+              </button>
             </div>
-            {settingsView === "profile" ? (
-              <ProfileHub
-                account={session || identity.account}
-                maskName={identity.account}
-                rfof12={rfof12}
-                rfof24={rfof24}
-                ton={tonAddress}
-                evm={evmAddress}
-                sol={solAddress}
-                ok={ok}
-                info={info}
-                phraseStatus={{ "12": !!(records["12"] || identity.rfof12), "24": !!(records["24"] || identity.rfof24) }}
-                hasDeviceKey={!!deviceKey()}
-              />
-            ) : (
             <>
             <h2>Einstellungen · RFOF-Wallet</h2>
             <div className="block">
@@ -1085,7 +1076,6 @@ export default function App() {
             ))}
             {walletMsg && <div className={walletOk ? "result ok" : "result err"}>{walletMsg}</div>}
             </>
-            )}
           </section>
         )}
 
@@ -1441,6 +1431,25 @@ export default function App() {
             {message || "bereit"}
           </div>
         </section>
+        )}
+        {tab === "profil" && (
+        <>
+        <ProfileHub
+          account={session || identity.account}
+          maskName={identity.account}
+          rfof12={rfof12}
+          rfof24={rfof24}
+          ton={tonAddress}
+          evm={evmAddress}
+          sol={solAddress}
+          ok={ok}
+          info={info}
+          phraseStatus={{ "12": !!(records["12"] || identity.rfof12), "24": !!(records["24"] || identity.rfof24) }}
+          hasDeviceKey={!!deviceKey()}
+        >
+          <ProfileAppRepo accountKey={session || identity.account} />
+        </ProfileHub>
+        </>
         )}
         {tab === "appcenter" && <AppCenter accountKey={session || identity.account} />}
         {tab === "ai" && <AiHub />}

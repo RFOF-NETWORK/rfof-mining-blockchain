@@ -1,11 +1,14 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 const STORE_KEY = "rfof.appcenter.v1";
 const ADMINS_KEY = "rfof.appcenter.admins";
 const ADMIN_CODE = "rfof-admin";
 const VOTES_TO_PUBLISH = 3;
 
+const PROFILE_APPS_KEY = "rfof.profile.apps.v1";
+
 const BASE_URL = "https://rfof-network.github.io/rfof-mining-blockchain";
+const REGISTRY_URL = BASE_URL + "/web/apps/rapp-registry.json";
 
 const DEFAULT_APPS = [
   {
@@ -105,6 +108,73 @@ function saveStore(store) {
   localStorage.setItem(STORE_KEY, JSON.stringify(store));
 }
 
+async function mergeRegistry(store) {
+  let fetched;
+  try {
+    const res = await fetch(REGISTRY_URL, { cache: "no-cache" });
+    if (!res.ok) return store;
+    fetched = await res.json();
+  } catch (err) {
+    return store;
+  }
+  if (!fetched || !Array.isArray(fetched.apps)) return store;
+  const known = new Map(store.apps.map((a) => [a.id, a]));
+  const proposals = new Set(store.proposals.map((p) => p.id));
+  for (const app of fetched.apps) {
+    if (known.has(app.id)) {
+      const have = known.get(app.id);
+      if (app.builtIn && !have.builtIn) known.set(app.id, { ...have, builtIn: true });
+      continue;
+    }
+    const entry = { ...app };
+    known.set(entry.id, entry);
+    if (!entry.builtIn && !proposals.has(entry.id)) {
+      store.proposals.unshift({ ...entry, voters: [] });
+      proposals.add(entry.id);
+    }
+  }
+  return { ...store, apps: [...known.values()] };
+}
+
+function loadProfileApps() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(PROFILE_APPS_KEY) || "null");
+    if (raw && Array.isArray(raw.repos)) return raw;
+  } catch (err) {}
+  return { repos: [] };
+}
+
+function saveProfileApps(store) {
+  localStorage.setItem(PROFILE_APPS_KEY, JSON.stringify(store));
+}
+
+function profileEntry(app, status) {
+  return {
+    id: app.id,
+    name: app.name,
+    url: app.url,
+    desc: app.desc || "",
+    by: app.by || "",
+    scope: "lokal",
+    visibility: "privat",
+    status,
+    votes: app.voters ? app.voters.length : 0,
+  };
+}
+
+function upsertProfileRepo(app, status) {
+  const store = loadProfileApps();
+  const existing = store.repos.find((r) => r.id === app.id);
+  if (existing) {
+    existing.status = status;
+    if (app.voters) existing.votes = app.voters.length;
+  } else {
+    store.repos.unshift(profileEntry(app, status));
+  }
+  saveProfileApps(store);
+  return store;
+}
+
 function isAdmin(accountKey) {
   try {
     return JSON.parse(localStorage.getItem(ADMINS_KEY) || "[]").includes(accountKey);
@@ -126,6 +196,19 @@ export function AppCenter({ accountKey }) {
   const [msg, setMsg] = useState("");
   const [msgOk, setMsgOk] = useState(true);
   const [code, setCode] = useState("");
+
+  useEffect(() => {
+    let alive = true;
+    const base = loadStore();
+    mergeRegistry(base).then((merged) => {
+      if (!alive || merged === base) return;
+      saveStore(merged);
+      setStore(merged);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   function say(text, isError) {
     setMsgOk(!isError);
@@ -162,9 +245,11 @@ export function AppCenter({ accountKey }) {
       say("Name und URL angeben.", true);
       return;
     }
-    publish({ id: "app-" + Date.now(), name: data.name.trim(), url: data.url.trim(), desc: data.desc.trim(), by: accountKey }, false);
+    const proposal = { id: "app-" + Date.now(), name: data.name.trim(), url: data.url.trim(), desc: data.desc.trim(), by: accountKey };
+    publish(proposal, false);
+    upsertProfileRepo(proposal, "pending");
     event.target.reset();
-    say("Vorschlag eingereicht — jetzt im Voting.");
+    say("Vorschlag eingereicht — liegt als Repo im Profil (lokal/privat) und im Voting.");
   }
 
   function vote(id) {
@@ -181,7 +266,8 @@ export function AppCenter({ accountKey }) {
       next.apps.unshift({ ...proposal, votes: proposal.voters.length });
       saveStore(next);
       setStore(next);
-      say("Vorschlag angenommen und veröffentlicht (" + proposal.voters.length + " Stimmen).");
+      upsertProfileRepo(proposal, "repo");
+      say("Vorschlag angenommen — jetzt im rApp Center sichtbar (" + proposal.voters.length + " Stimmen).");
       return;
     }
     saveStore(next);
@@ -418,7 +504,114 @@ export function GamingHub() {
   );
 }
 
-export function ProfileHub({ account, maskName, rfof12, rfof24, ton, evm, sol, ok, info, phraseStatus, hasDeviceKey }) {
+export function ProfileAppRepo({ accountKey }) {
+  const [repos, setRepos] = useState(loadProfileApps);
+  const [query, setQuery] = useState("");
+  const [msg, setMsg] = useState("");
+
+  function update(mutate) {
+    const store = loadProfileApps();
+    mutate(store);
+    saveProfileApps(store);
+    setRepos(store);
+    setMsg("Gespeichert.");
+  }
+
+  function setScope(id, scope) {
+    update((store) => {
+      const entry = store.repos.find((r) => r.id === id);
+      if (entry) entry.scope = scope;
+    });
+  }
+
+  function setVisibility(id, visibility) {
+    update((store) => {
+      const entry = store.repos.find((r) => r.id === id);
+      if (entry) entry.visibility = visibility;
+    });
+  }
+
+  const statusLabel = { pending: "im Voting", repo: "im Center", rejected: "abgelehnt" };
+  const q = query.trim().toLowerCase();
+  const mine = repos.filter((r) => r.by === accountKey || !r.by);
+  const discoverable = repos.filter(
+    (r) =>
+      r.scope === "global" &&
+      r.visibility === "public" &&
+      r.by !== accountKey &&
+      (!q || (r.by || "").toLowerCase().includes(q) || r.name.toLowerCase().includes(q))
+  );
+
+  return (
+    <section className="card">
+      <h2>🗂 Meine rApps (Repo)</h2>
+      <p className="docs-hint">
+        Apps, die noch nicht durchs Voting sind, existieren hier als Repo — lokal oder global
+        (global: privat oder öffentlich). Erst nach dem Voting ({VOTES_TO_PUBLISH} Stimmen)
+        erscheinen sie im rApp Center.
+      </p>
+      {mine.length === 0 && <div className="block muted">Noch keine rApp-Repos.</div>}
+      {mine.map((r) => (
+        <div className="block" key={r.id}>
+          <div className="addr-row">
+            <span>
+              <b>{r.name}</b> · {statusLabel[r.status] || r.status}
+              {r.desc ? " · " + r.desc : ""}
+            </span>
+            <span className="addr-actions">
+              <a className="copy-btn" href={r.url} target="_blank" rel="noopener noreferrer">Öffnen</a>
+            </span>
+          </div>
+          <div className="addr-row">
+            <span className="repo-controls">
+              <button
+                className="copy-btn"
+                type="button"
+                onClick={() => setScope(r.id, r.scope === "lokal" ? "global" : "lokal")}
+              >
+                scope: {r.scope === "lokal" ? "lokal → global" : "global → lokal"}
+              </button>
+              {r.scope === "global" && (
+                <button
+                  className="copy-btn"
+                  type="button"
+                  onClick={() => setVisibility(r.id, r.visibility === "privat" ? "öffentlich" : "privat")}
+                >
+                  sichtbar: {r.visibility === "privat" ? "privat → öffentlich" : "öffentlich → privat"}
+                </button>
+              )}
+            </span>
+          </div>
+        </div>
+      ))}
+      <h3>Accounts durchsuchen (global · öffentlich)</h3>
+      <form className="inline-form" onSubmit={(e) => e.preventDefault()}>
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Account (Maske) oder App-Name suchen …"
+          autoComplete="off"
+        />
+        <button type="submit">Suchen</button>
+      </form>
+      {discoverable.length === 0 && <div className="block muted">Keine öffentlichen globalen rApps gefunden.</div>}
+      {discoverable.map((r) => (
+        <div className="block addr-row" key={r.id}>
+          <span>
+            <b>{r.name}</b> · von {r.by || "unbekannt"}
+            {r.desc ? " · " + r.desc : ""}
+          </span>
+          <span className="addr-actions">
+            <a className="copy-btn" href={r.url} target="_blank" rel="noopener noreferrer">Öffnen</a>
+          </span>
+        </div>
+      ))}
+      {msg && <div className="result ok">{msg}</div>}
+    </section>
+  );
+}
+
+export function ProfileHub({ account, maskName, rfof12, rfof24, ton, evm, sol, ok, info, phraseStatus, hasDeviceKey, children }) {
   return (
     <section className="card">
       <h2>👤 Profil</h2>
@@ -437,6 +630,7 @@ export function ProfileHub({ account, maskName, rfof12, rfof24, ton, evm, sol, o
       <div className="block">EVM (ETH): <b>{evm ? "verbunden ✓" : "—"}</b></div>
       <div className="block">SOL: <b>{sol ? "verbunden ✓" : "—"}</b></div>
       <div className="block muted">Phrasen einsehen und Wallets verwalten: Einstellungen oben rechts.</div>
+      {children}
     </section>
   );
 }

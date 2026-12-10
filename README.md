@@ -390,6 +390,47 @@ Grad 1 → 4 ist mit dem einen RFOF-Connect-Stecker erreichbar, ohne Design
 oder Theming anzutasten: jede Website behält ihr Gesicht, alle sprechen
 dieselbe Session-Sprache.
 
+## Unified rApp Center — ein Center für das ganze Ökosystem
+
+Das rApp Center von rfof-mining-blockchain, das PRAI/MTK/NEC-rApp-Center und
+das TGRAM-App-Center sind zu **einem einzigen Center** zusammengeführt. Die
+Rollen sind fest verteilt:
+
+- **Browser (Admin-Umgebung):** nur der Owner/Admin nutzt ihn — er
+  veröffentlicht eigene rApps unbegrenzt und **ohne Voting**. Dritte nutzen
+  hier nur die bereits existierenden Apps; nur wenige Admin-rApps liegen drin.
+- **rApp Center (öffentlich):** ALLE Apps sind hier versammelt — aber fremde
+  Deployments (über das Launchpad: Mini Game + Token) werden **erst nach dem
+  Voting (3 Stimmen)** angezeigt.
+- **Noch nicht durchs Voting:** diese Apps erscheinen **nirgends im Center** —
+  sie existieren nur als **Repo im Profil** des Einreichers:
+  - **lokal** (nur auf dem eigenen Gerät) oder **global** (im Netz),
+  - global wiederum **privat** oder **öffentlich** einsehbar,
+  - auffindbar über die **Accounts-Suchleiste** im Profil (sucht Masken-
+    namen und App-Namen in global + öffentlich).
+
+Die geteilte Katalog-Quelle ist die Registry:
+
+```
+https://rfof-network.github.io/rfof-mining-blockchain/web/apps/rapp-registry.json
+```
+
+Sie ist das Kabel für die Consumer: die Wallet-UI (Tab **App Center**) merged
+sie fehlertolerant in den lokalen Store (`rfof.appcenter.v1`), TGRAM und das
+PRAI-MTK-NEC-rApp-Center lesen dieselbe Datei. Struktur:
+`{version, updatedAt, apps:[{id, name, url, desc, by, source, builtIn}]}`.
+
+Der Profil-Zweig lebt im Store `rfof.profile.apps.v1`
+(`{repos:[{id, name, url, desc, by, scope, visibility, status, votes}]}`):
+`scope` = `lokal | global`, `visibility` = `privat | öffentlich`,
+`status` = `pending | repo | rejected`. Beim Vorschlag (`onPropose`) entsteht
+der Eintrag automatisch als **lokal/privat/pending**; mit der dritten Stimme
+geht er in den Status `repo` und erscheint im Center. Der Profil-Bereich ist
+über **Einstellungen → „👤 Profil-Website öffnen“** erreichbar — der Button
+verlässt die Settings und leitet auf die eigene Profil-Website-Ansicht weiter
+(Profil-Daten + rApp-Repos + Suchleiste), bleibt also nicht inline in den
+Einstellungen hängen.
+
 ## RFOF-SDK und ABI
 
 Schlüsselfertige Entwickler-Infrastruktur: das SDK [`sdk/js/`](sdk/js/README.md)
