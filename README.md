@@ -347,7 +347,6 @@ Diese Matrix steht **wortgleich in allen Repos** — egal von wo aus man
 sie liest, das Bild ist dasselbe: sieben Knoten, ein Netz, eine Ordnung
 (**verbinden statt ersetzen**). Bestehendes bleibt, Neues wird parallel
 angeschlossen; so entsteht stetig mehr und das Netz wird stabiler.
-(`RFOF-NETWORK.github.io` ist nur eine Domain, kein Repo dieser Matrix.)
 
 | # | Repo | Rolle im Netz | Connect-Punkt | Session | Grad |
 |---|------|---------------|---------------|---------|------|
@@ -358,6 +357,7 @@ angeschlossen; so entsteht stetig mehr und das Netz wird stabiler.
 | 5 | [PRAI-MTK-NEC](https://github.com/RFOF-NETWORK/PRAI-MTK-NEC) | AI-Studio-App + rApp-Center (Banking-rApp) + Alchemy-Demo | rApp in der Unified-Registry + Stecker-Anschluss | offen | 1 |
 | 6 | [RFOF-NETWORK-CORE](https://github.com/RFOF-NETWORK/RFOF-NETWORK-CORE) | Android-Basis-App + frontend + contracts | Stecker anschließbar | Skeleton | 1 |
 | 7 | [MajoranaQubitBytes-](https://github.com/RFOF-NETWORK/MajoranaQubitBytes-) | Quantum-Android-Skeleton | Stecker anschließbar | Skeleton | 1 |
+| 8 | [RFOF-NETWORK.github.io](https://github.com/RFOF-NETWORK/RFOF-NETWORK.github.io) | **Ebene über allem**: reine Domain-Oberseite, keine Entwicklung | — | statisch | TABU |
 
 Grad-Legende: **1** statisch + CI/Pages + Hygiene · **2** + Auth (eigen oder
 fremd, CSRF/Lockout) · **3** + Settings/Profil mit Maske · **4** +
@@ -365,6 +365,10 @@ vereinheitlichte Session (`rfof.connect.v1`) · **5** + Kettendaten live
 (Node/ABI-Sockets, Cells, Transfers). Grad 1 → 4 schafft der eine
 RFOF-Connect-Stecker, ohne Design oder Theming anzutasten — jede Website
 behält ihr Gesicht, alle sprechen dieselbe Session-Sprache.
+
+Zeile 8 ist **TABU**: `RFOF-NETWORK.github.io` ist die Ebene über allem —
+dieses Repo wird niemals von uns bzw. der KI angefasst oder
+weiterentwickelt; es bleibt dauerhaft unberührt.
 
 ### Gemeinsamkeiten (Design unterschiedlich, Substanz gleich)
 
