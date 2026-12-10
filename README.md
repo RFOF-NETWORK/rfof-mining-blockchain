@@ -341,12 +341,13 @@ Grundsatz: Alles, was bereits da ist, bleibt. Jede neue Fähigkeit wird
 oder abgeschaltet; fällt ein Bein aus, tragen die anderen weiter. So entsteht
 stetig mehr, und das Netz wird mit jedem Anschluss stabiler.
 
-## Ökosystem-Matrix (identisch in allen acht READMEs)
+## Ökosystem-Matrix (identisch in allen READMEs)
 
-Diese Matrix steht **wortgleich in allen acht Repos** — egal von wo aus man
-sie liest, das Bild ist dasselbe: acht Knoten, ein Netz, eine Ordnung
+Diese Matrix steht **wortgleich in allen Repos** — egal von wo aus man
+sie liest, das Bild ist dasselbe: sieben Knoten, ein Netz, eine Ordnung
 (**verbinden statt ersetzen**). Bestehendes bleibt, Neues wird parallel
 angeschlossen; so entsteht stetig mehr und das Netz wird stabiler.
+(`RFOF-NETWORK.github.io` ist nur eine Domain, kein Repo dieser Matrix.)
 
 | # | Repo | Rolle im Netz | Connect-Punkt | Session | Grad |
 |---|------|---------------|---------------|---------|------|
@@ -354,10 +355,9 @@ angeschlossen; so entsteht stetig mehr und das Netz wird stabiler.
 | 2 | [TGRAM](https://github.com/RFOF-NETWORK/TGRAM) | Telegram Mini App: Trading, Launchpad, Mining, Stars, KI-Gateway | Kabel-Box (16 Steckdosen, `api/_rfof.js`) | `rfof.connect.v1` via Box + Supabase + Telegram initData | 5 |
 | 3 | [TON-Coin](https://github.com/RFOF-NETWORK/TON-Coin) | TON-dApp-Fundament: TonConnect, Swap, Launchpad, Global Profile API | TonConnect + ton_proof (TABU — korrekt) + Stecker-Anschluss vorbereitet | Telegram initData + GitHub Device-Flow | 5 |
 | 4 | [rfof-network.github.ton](https://github.com/RFOF-NETWORK/rfof-network.github.ton) | PRAI-Hub: Auth, BIP39, KI-Chat, RBAC, Contracts | Stecker gekoppelt (`_rfofPlug`/`_rfofUnplug` in auth.js) | Hub-Session (15 min, CSRF, Lockout) + `rfof.connect.v1` | 4 |
-| 5 | [RFOF-NETWORK.github.io](https://github.com/RFOF-NETWORK/RFOF-NETWORK.github.io) | KI-Bild-Hub & virtuelle Sandbox | Stecker anschließbar | statisch | 1 |
-| 6 | [PRAI-MTK-NEC](https://github.com/RFOF-NETWORK/PRAI-MTK-NEC) | AI-Studio-App + rApp-Center (Banking-rApp) + Alchemy-Demo | rApp in der Unified-Registry + Stecker-Anschluss | offen | 1 |
-| 7 | [RFOF-NETWORK-CORE](https://github.com/RFOF-NETWORK/RFOF-NETWORK-CORE) | Android-Basis-App + frontend + contracts | Stecker anschließbar | Skeleton | 1 |
-| 8 | [MajoranaQubitBytes-](https://github.com/RFOF-NETWORK/MajoranaQubitBytes-) | Quantum-Android-Skeleton | Stecker anschließbar | Skeleton | 1 |
+| 5 | [PRAI-MTK-NEC](https://github.com/RFOF-NETWORK/PRAI-MTK-NEC) | AI-Studio-App + rApp-Center (Banking-rApp) + Alchemy-Demo | rApp in der Unified-Registry + Stecker-Anschluss | offen | 1 |
+| 6 | [RFOF-NETWORK-CORE](https://github.com/RFOF-NETWORK/RFOF-NETWORK-CORE) | Android-Basis-App + frontend + contracts | Stecker anschließbar | Skeleton | 1 |
+| 7 | [MajoranaQubitBytes-](https://github.com/RFOF-NETWORK/MajoranaQubitBytes-) | Quantum-Android-Skeleton | Stecker anschließbar | Skeleton | 1 |
 
 Grad-Legende: **1** statisch + CI/Pages + Hygiene · **2** + Auth (eigen oder
 fremd, CSRF/Lockout) · **3** + Settings/Profil mit Maske · **4** +
@@ -392,7 +392,7 @@ behält ihr Gesicht, alle sprechen dieselbe Session-Sprache.
 
 | Grad | Kriterium | Erfüllt |
 |------|-----------|---------|
-| 1 | Statische Website + CI/Pages + Repo-Hygiene | alle 8 |
+| 1 | Statische Website + CI/Pages + Repo-Hygiene | alle 7 |
 | 2 | + Auth (eigen oder fremd, CSRF/Lockout) | 1, 2, 3, 4 |
 | 3 | + Settings/Profil mit Maske + Session-Sichtbarkeit | 1, 2, 4 |
 | 4 | + vereinheitlichte Session (RFOF Connect, `rfof.connect.v1`) | 1 (Quelle), 2, 4 |
