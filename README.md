@@ -341,18 +341,30 @@ Grundsatz: Alles, was bereits da ist, bleibt. Jede neue Fähigkeit wird
 oder abgeschaltet; fällt ein Bein aus, tragen die anderen weiter. So entsteht
 stetig mehr, und das Netz wird mit jedem Anschluss stabiler.
 
-### Repos des Ökosystems
+## Ökosystem-Matrix (identisch in allen acht READMEs)
 
-| # | Repo | Rolle | Deployment | Auth-Status |
-|---|------|-------|------------|-------------|
-| 1 | rfof-mining-blockchain | Zentrum: PoWS-Kette (Go), Wallet-UI, SDK/ABI, Quelle des RFOF-Connect-Steckers | Pages + eigene Node | eigen (on-chain PBKDF2) + Google/GitHub/Telegram/Microsoft |
-| 2 | TGRAM | Telegram Mini App: Trading, Launchpad, Mining, Stars, KI-Gateway, Kabel-Box | Vercel + Pages | Supabase (eigen + GitHub/MS/Google) + Telegram initData + TON-Proof |
-| 3 | TON-Coin | TON-dApp-Fundament: TonConnect, Swap, Launchpad, Global Profile API | Pages + Vercel (`profile.py`) | Telegram initData + GitHub Device-Flow |
-| 4 | rfof-network.github.ton | PRAI-Hub: Auth, BIP39, KI-Chat, RBAC, Tokenizer, Contracts | Pages | eigen (AuthManager) + OAuth; RFOF-gekoppelt |
-| 5 | RFOF-NETWORK.github.io | KI-Bild-Hub & virtuelle Sandbox | Pages | statisch |
-| 6 | PRAI-MTK-NEC | AI-Studio-App (Gemini) + rApp-Center + Alchemy-Node-Demo | Pages/Vercel | offen |
-| 7 | RFOF-NETWORK-CORE | Android-Basis-App + frontend + contracts | APK/Pages | Skeleton |
-| 8 | MajoranaQubitBytes- | Quantum-Android-Skeleton | APK | Skeleton |
+Diese Matrix steht **wortgleich in allen acht Repos** — egal von wo aus man
+sie liest, das Bild ist dasselbe: acht Knoten, ein Netz, eine Ordnung
+(**verbinden statt ersetzen**). Bestehendes bleibt, Neues wird parallel
+angeschlossen; so entsteht stetig mehr und das Netz wird stabiler.
+
+| # | Repo | Rolle im Netz | Connect-Punkt | Session | Grad |
+|---|------|---------------|---------------|---------|------|
+| 1 | [rfof-mining-blockchain](https://github.com/RFOF-NETWORK/rfof-mining-blockchain) | Zentrum: PoWS-Kette (Go), Wallet-UI, SDK/ABI, Unified rApp Center | Quelle des RFOF-Connect-Steckers + rApp-Registry (`web/apps/rapp-registry.json`) | `rfof.connect.v1` (Quelle) + on-chain `X-RFOF-Session` | 5 |
+| 2 | [TGRAM](https://github.com/RFOF-NETWORK/TGRAM) | Telegram Mini App: Trading, Launchpad, Mining, Stars, KI-Gateway | Kabel-Box (16 Steckdosen, `api/_rfof.js`) | `rfof.connect.v1` via Box + Supabase + Telegram initData | 5 |
+| 3 | [TON-Coin](https://github.com/RFOF-NETWORK/TON-Coin) | TON-dApp-Fundament: TonConnect, Swap, Launchpad, Global Profile API | TonConnect + ton_proof (TABU — korrekt) + Stecker-Anschluss vorbereitet | Telegram initData + GitHub Device-Flow | 5 |
+| 4 | [rfof-network.github.ton](https://github.com/RFOF-NETWORK/rfof-network.github.ton) | PRAI-Hub: Auth, BIP39, KI-Chat, RBAC, Contracts | Stecker gekoppelt (`_rfofPlug`/`_rfofUnplug` in auth.js) | Hub-Session (15 min, CSRF, Lockout) + `rfof.connect.v1` | 4 |
+| 5 | [RFOF-NETWORK.github.io](https://github.com/RFOF-NETWORK/RFOF-NETWORK.github.io) | KI-Bild-Hub & virtuelle Sandbox | Stecker anschließbar | statisch | 1 |
+| 6 | [PRAI-MTK-NEC](https://github.com/RFOF-NETWORK/PRAI-MTK-NEC) | AI-Studio-App + rApp-Center (Banking-rApp) + Alchemy-Demo | rApp in der Unified-Registry + Stecker-Anschluss | offen | 1 |
+| 7 | [RFOF-NETWORK-CORE](https://github.com/RFOF-NETWORK/RFOF-NETWORK-CORE) | Android-Basis-App + frontend + contracts | Stecker anschließbar | Skeleton | 1 |
+| 8 | [MajoranaQubitBytes-](https://github.com/RFOF-NETWORK/MajoranaQubitBytes-) | Quantum-Android-Skeleton | Stecker anschließbar | Skeleton | 1 |
+
+Grad-Legende: **1** statisch + CI/Pages + Hygiene · **2** + Auth (eigen oder
+fremd, CSRF/Lockout) · **3** + Settings/Profil mit Maske · **4** +
+vereinheitlichte Session (`rfof.connect.v1`) · **5** + Kettendaten live
+(Node/ABI-Sockets, Cells, Transfers). Grad 1 → 4 schafft der eine
+RFOF-Connect-Stecker, ohne Design oder Theming anzutasten — jede Website
+behält ihr Gesicht, alle sprechen dieselbe Session-Sprache.
 
 ### Gemeinsamkeiten (Design unterschiedlich, Substanz gleich)
 
