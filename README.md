@@ -447,6 +447,31 @@ verlässt die Settings und leitet auf die eigene Profil-Website-Ansicht weiter
 (Profil-Daten + rApp-Repos + Suchleiste), bleibt also nicht inline in den
 Einstellungen hängen.
 
+## TGRAM-Anschluss: knüpfen von außen, kein direktes Anfassen
+
+Gleiche Ebene wie die Domain-Oberseite (Matrix-Zeile 8): **TGRAM wird von
+uns bzw. der KI nicht direkt im Repo angefasst.** Angekoppelt wird nur
+**von außen** — die anderen Repos knüpfen die Verbindungen, TGRAM selbst
+bleibt unberührt und bleibt **abhängig von sich selbst**: sein eigenes
+Serverless-Fundament (Vercel, Supabase, Telegram initData) läuft parallel
+unabhängig weiter; fällt eine Außen-Verbindung aus, verliert TGRAM nichts.
+
+Die Außen-Knüpfungen (alle in den *anderen* Repos gepflegt):
+
+- **Zentrum:** TGRAM steht in der Ökosystem-Matrix (Zeile 2) und in der
+  rApp-Registry (`source: tgram`); der Stecker kennt den Box-Modus.
+- **Stecker:** `createRfofConnect({ boxUrl: "https://<tgram>/api/rfof" })`
+  — jedes Frontend kann durch die TGRAM-Kabel-Box proxyen, ohne dass
+  TGRAM dafür geändert wird.
+- **Hub:** `globalThis.__RFOF_CONNECT_CONFIG__.boxUrl` zeigt optional auf
+  die Box (siehe Hub-DEPLOYMENT.md).
+- **Registry:** Apps von TGRAM (`TGRAM Launchpad`, `TGRAM Cell Miner`)
+  werden im Zentrum geführt — Änderungen daran sind Zentrum-Commits.
+
+Soll TGRAM selbst weiterentwickelt werden, passiert das nur durch den
+Owner mit Hand — KI-Commits im TGRAM-Repo bleiben ausgesetzt (Draft
+PR #51 wartet, bis entschieden wird).
+
 ## RFOF-SDK und ABI
 
 Schlüsselfertige Entwickler-Infrastruktur: das SDK [`sdk/js/`](sdk/js/README.md)
