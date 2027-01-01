@@ -1,0 +1,447 @@
+{
+  "version": "1.1.2",
+  "updatedAt": "2027-01-01",
+  "description": "Vereinte rApp-Registry aller RFOF-NETWORK-Zentren: gleiche rApps, gleiche Menge, gleiche Reihenfolge. Jede rApp ist dApp (Web Mini App) und APK in einem; leeres apk-Feld heisst APK folgt.",
+  "apps": [
+    {
+      "id": "rapp-pows-wallet",
+      "name": "RFOF PoWS Wallet",
+      "url": "https://rfof-network.github.io/rfof-mining-blockchain/web/wallet-ui/index.html",
+      "desc": "Balance in $, Senden, QR, Swap, Sessions",
+      "by": "rfof-mining-blockchain",
+      "source": "https://github.com/RFOF-NETWORK/rfof-mining-blockchain",
+      "builtIn": true,
+      "apk": ""
+    },
+    {
+      "id": "rapp-toncoin-dapp",
+      "name": "TON-Coin dApp",
+      "url": "https://rfof-network.github.io/TON-Coin/",
+      "desc": "Non-custodiale TON-dApp: eigene Jetton-Contracts (Schwesterrepo)",
+      "by": "TON-Coin",
+      "source": "https://github.com/RFOF-NETWORK/TON-Coin",
+      "builtIn": true,
+      "apk": ""
+    },
+    {
+      "id": "rapp-tgram-launchpad",
+      "name": "TGRAM Launchpad",
+      "url": "https://rfof-network.github.io/TGRAM/app/index.html",
+      "desc": "Telegram-Mini-App: Trading, Launchpad, Mining, Stars, KI-Gateway",
+      "by": "TGRAM",
+      "source": "https://github.com/RFOF-NETWORK/TGRAM",
+      "builtIn": true,
+      "apk": ""
+    },
+    {
+      "id": "rapp-tgram-waechter",
+      "name": "TGRAM Wächter · Live-Prüfung",
+      "url": "https://rfof-network.github.io/TGRAM/app/index.html",
+      "desc": "Der KI-Wächter liest nur und kann nichts verändern oder senden. Er prüft Mainnet, Testnet, Liteserver, Bot und Stars.",
+      "by": "TGRAM",
+      "source": "https://github.com/RFOF-NETWORK/TGRAM",
+      "builtIn": true,
+      "apk": ""
+    },
+    {
+      "id": "rapp-tgram-oekosystem",
+      "name": "TGRAM Ökosystem (3 Repos, eine Mini App)",
+      "url": "https://rfof-network.github.io/TGRAM/app/index.html#rfof",
+      "desc": "Kabel-Box-Sockets, vereinte Registry und Quellcode der sechs Repos in einer Ansicht",
+      "by": "TGRAM",
+      "source": "https://github.com/RFOF-NETWORK/TGRAM",
+      "builtIn": true,
+      "apk": ""
+    },
+    {
+      "id": "rapp-tgram-dex",
+      "name": "TGRAM DEX",
+      "url": "https://rfof-network.github.io/TGRAM/app/index.html#dex",
+      "desc": "DEX Trading mit Paper-Trading · 1.000 $ RFOF Gaming Currency",
+      "by": "TGRAM",
+      "source": "https://github.com/RFOF-NETWORK/TGRAM",
+      "builtIn": true,
+      "apk": ""
+    },
+    {
+      "id": "rapp-tgram-staking",
+      "name": "TGRAM Staking",
+      "url": "https://rfof-network.github.io/TGRAM/app/index.html#staking",
+      "desc": "NEC staken direkt in der Mini App",
+      "by": "TGRAM",
+      "source": "https://github.com/RFOF-NETWORK/TGRAM",
+      "builtIn": true,
+      "apk": ""
+    },
+    {
+      "id": "rapp-tgram-mining",
+      "name": "TGRAM Mining",
+      "url": "https://rfof-network.github.io/TGRAM/app/index.html#mining",
+      "desc": "Mining-Tab mit Pools, Farms und Mining-Prüfung",
+      "by": "TGRAM",
+      "source": "https://github.com/RFOF-NETWORK/TGRAM",
+      "builtIn": true,
+      "apk": ""
+    },
+    {
+      "id": "rapp-tgram-stars",
+      "name": "TGRAM Stars",
+      "url": "https://rfof-network.github.io/TGRAM/app/index.html#stars",
+      "desc": "Telegram Stars und Rewards in der Mini App",
+      "by": "TGRAM",
+      "source": "https://github.com/RFOF-NETWORK/TGRAM",
+      "builtIn": true,
+      "apk": ""
+    },
+    {
+      "id": "rapp-tgram-verlauf",
+      "name": "TGRAM Verlauf",
+      "url": "https://rfof-network.github.io/TGRAM/app/index.html#verlauf",
+      "desc": "Verlauf und Account-Analyse",
+      "by": "TGRAM",
+      "source": "https://github.com/RFOF-NETWORK/TGRAM",
+      "builtIn": true,
+      "apk": ""
+    },
+    {
+      "id": "rapp-tgram-browser",
+      "name": "TGRAM Browser",
+      "url": "https://rfof-network.github.io/TGRAM/app/index.html#browser",
+      "desc": "Mini-App-Browser mit Quick-Tools und Quellcode-Block der sechs Repos",
+      "by": "TGRAM",
+      "source": "https://github.com/RFOF-NETWORK/TGRAM",
+      "builtIn": true,
+      "apk": ""
+    },
+    {
+      "id": "rapp-tgram-docs",
+      "name": "TGRAM Doku",
+      "url": "https://rfof-network.github.io/TGRAM/app/index.html#docs",
+      "desc": "Doku-Zentrale mit PRAI- und Zentrum-Karten (zusammengeführt)",
+      "by": "TGRAM",
+      "source": "https://github.com/RFOF-NETWORK/TGRAM",
+      "builtIn": true,
+      "apk": ""
+    },
+    {
+      "id": "rapp-prai-website",
+      "name": "PRAI-MTK-NEC",
+      "url": "https://rfof-network.github.io/PRAI-MTK-NEC/",
+      "desc": "13 Screens: Dashboard, 28 Fachkategorien, Arenen-Matrix, Wallet & DEX",
+      "by": "PRAI-MTK-NEC",
+      "source": "https://github.com/RFOF-NETWORK/PRAI-MTK-NEC",
+      "builtIn": true,
+      "apk": ""
+    },
+    {
+      "id": "rapp-prai-rappcenter",
+      "name": "PRAI rApp Center (Sovereign AppStore)",
+      "url": "https://rfof-network.github.io/PRAI-MTK-NEC/rApp-center/index.html",
+      "desc": "Liest dieselbe vereinte Registry: gleiche rApps, gleiche Menge, gleiche Reihenfolge",
+      "by": "PRAI-MTK-NEC",
+      "source": "https://github.com/RFOF-NETWORK/PRAI-MTK-NEC",
+      "builtIn": true,
+      "apk": ""
+    },
+    {
+      "id": "rapp-prai-banking",
+      "name": "PRAI Banking-rApp",
+      "url": "https://rfof-network.github.io/PRAI-MTK-NEC/rApp-center/banking-rapp/web/index.html",
+      "desc": "Web-Demo der Banking-rApp: IBAN-Validator, QPPS Genesis",
+      "by": "PRAI-MTK-NEC",
+      "source": "https://github.com/RFOF-NETWORK/PRAI-MTK-NEC",
+      "builtIn": true,
+      "apk": ""
+    },
+    {
+      "id": "rapp-prai-webgit",
+      "name": "PRAI Web & Git Dual Portal",
+      "url": "https://rfof-network.github.io/PRAI-MTK-NEC/",
+      "desc": "Web- und Git-Portal je Screen (Parität zum Android WebPortalScreen.kt)",
+      "by": "PRAI-MTK-NEC",
+      "source": "https://github.com/RFOF-NETWORK/PRAI-MTK-NEC",
+      "builtIn": true,
+      "apk": ""
+    },
+    {
+      "id": "rapp-prai-docs",
+      "name": "PRAI Dokumentation & Guardian",
+      "url": "https://rfof-network.github.io/PRAI-MTK-NEC/",
+      "desc": "Systemhandbuch, Alchemy 14 APIs, Guardian & Axiome, Verfassungs-Artikel",
+      "by": "PRAI-MTK-NEC",
+      "source": "https://github.com/RFOF-NETWORK/PRAI-MTK-NEC",
+      "builtIn": true,
+      "apk": ""
+    },
+    {
+      "id": "rapp-github-ton",
+      "name": "rfof-network.github.ton",
+      "url": "https://rfof-network.github.io/rfof-network.github.ton/",
+      "desc": "Projektseite: PRAI-Hub mit Auth, BIP39, KI-Chat, RBAC",
+      "by": "rfof-network.github.ton",
+      "source": "https://github.com/RFOF-NETWORK/rfof-network.github.ton",
+      "builtIn": true,
+      "apk": ""
+    },
+    {
+      "id": "rapp-core",
+      "name": "RFOF-NETWORK-CORE",
+      "url": "https://github.com/RFOF-NETWORK/RFOF-NETWORK-CORE",
+      "desc": "Android-Basis-App (Kotlin) + frontend + contracts — Quellcode",
+      "by": "RFOF-NETWORK-CORE",
+      "source": "https://github.com/RFOF-NETWORK/RFOF-NETWORK-CORE",
+      "builtIn": true,
+      "apk": ""
+    },
+    {
+      "id": "rapp-majorana",
+      "name": "MajoranaQubitBytes-",
+      "url": "https://github.com/RFOF-NETWORK/MajoranaQubitBytes-",
+      "desc": "Quantum-Android-Skeleton (Kotlin) — Quellcode",
+      "by": "MajoranaQubitBytes-",
+      "source": "https://github.com/RFOF-NETWORK/MajoranaQubitBytes-",
+      "builtIn": true,
+      "apk": ""
+    },
+    {
+      "id": "rapp-toncoin-src",
+      "name": "TON-Coin Tolk-Contracts",
+      "url": "https://github.com/RFOF-NETWORK/TON-Coin",
+      "desc": "Tolk-Contracts: Jetton-Minter und Jetton-Wallet (TEP-74) — Quellcode",
+      "by": "TON-Coin",
+      "source": "https://github.com/RFOF-NETWORK/TON-Coin",
+      "builtIn": true,
+      "apk": ""
+    },
+    {
+      "id": "rapp-tonapi",
+      "name": "TON API Explorer",
+      "url": "https://tonapi.io/",
+      "desc": "Accounts, Transaktionen, NFTs auf TON",
+      "by": "rfof-mining-blockchain",
+      "source": "https://github.com/RFOF-NETWORK/rfof-mining-blockchain",
+      "builtIn": true,
+      "apk": ""
+    },
+    {
+      "id": "rapp-dyor",
+      "name": "DYOR.io",
+      "url": "https://dyor.io/",
+      "desc": "TON-Token-Analytics und Trust-Scores",
+      "by": "rfof-mining-blockchain",
+      "source": "https://github.com/RFOF-NETWORK/rfof-mining-blockchain",
+      "builtIn": true,
+      "apk": ""
+    },
+    {
+      "id": "rapp-stonfi",
+      "name": "STON.fi DEX",
+      "url": "https://ston.fi/",
+      "desc": "Swaps im TON-Ökosystem",
+      "by": "rfof-mining-blockchain",
+      "source": "https://github.com/RFOF-NETWORK/rfof-mining-blockchain",
+      "builtIn": true,
+      "apk": ""
+    },
+    {
+      "id": "rapp-tonvote",
+      "name": "ton.vote Governance",
+      "url": "https://ton.vote/",
+      "desc": "On-Chain-Governance-Muster (Orbs)",
+      "by": "rfof-mining-blockchain",
+      "source": "https://github.com/RFOF-NETWORK/rfof-mining-blockchain",
+      "builtIn": true,
+      "apk": ""
+    },
+    {
+      "id": "rapp-agents",
+      "name": "TON AI Agents",
+      "url": "https://agents.ton.org/getting-started#create-wallet",
+      "desc": "Agentic Wallets mit Operator/Owner-Muster",
+      "by": "rfof-mining-blockchain",
+      "source": "https://github.com/RFOF-NETWORK/rfof-mining-blockchain",
+      "builtIn": true,
+      "apk": ""
+    },
+    {
+      "id": "rapp-tondocs",
+      "name": "TON Docs",
+      "url": "https://docs.ton.org/contracts/standard/tokens/nft/comparison",
+      "desc": "NFT/SBT-Standard-Vergleich (Referenz)",
+      "by": "rfof-mining-blockchain",
+      "source": "https://github.com/RFOF-NETWORK/rfof-mining-blockchain",
+      "builtIn": true,
+      "apk": ""
+    },
+    {
+      "id": "rapp-tvmviewer",
+      "name": "TVM Web Viewer",
+      "url": "https://ton-blockchain.github.io/tvm-web-viewer/",
+      "desc": "BOC/Cell-Inspektor im Browser",
+      "by": "rfof-mining-blockchain",
+      "source": "https://github.com/RFOF-NETWORK/rfof-mining-blockchain",
+      "builtIn": true,
+      "apk": ""
+    },
+    {
+      "id": "rapp-verifier",
+      "name": "TON Verifier",
+      "url": "https://verifier.ton.org/",
+      "desc": "Contract-Quellen verifizieren",
+      "by": "rfof-mining-blockchain",
+      "source": "https://github.com/RFOF-NETWORK/rfof-mining-blockchain",
+      "builtIn": true,
+      "apk": ""
+    },
+    {
+      "id": "rapp-omniston",
+      "name": "Omniston",
+      "url": "https://omniston.ston.fi",
+      "desc": "Beste Route über alle Pools hinweg",
+      "by": "TGRAM",
+      "source": "https://github.com/RFOF-NETWORK/TGRAM",
+      "builtIn": true,
+      "apk": ""
+    },
+    {
+      "id": "rapp-dedust",
+      "name": "DeDust",
+      "url": "https://dedust.io",
+      "desc": "Zweiter DEX für TLPFG-Coins ab 10.000 $",
+      "by": "TGRAM",
+      "source": "https://github.com/RFOF-NETWORK/TGRAM",
+      "builtIn": true,
+      "apk": ""
+    },
+    {
+      "id": "rapp-storm",
+      "name": "Storm Trade",
+      "url": "https://app.storm.trade",
+      "desc": "Perpetual Futures für echte KI-Orders",
+      "by": "TGRAM",
+      "source": "https://github.com/RFOF-NETWORK/TGRAM",
+      "builtIn": true,
+      "apk": ""
+    },
+    {
+      "id": "rapp-keeper",
+      "name": "Keeper Wallet",
+      "url": "https://app.keeperwallet.com/r/TB8UBJJH",
+      "desc": "Futures: TON mit TRON/USDT verschränkt — Trading direkt in Tonkeeper sichtbar",
+      "by": "TGRAM",
+      "source": "https://github.com/RFOF-NETWORK/TGRAM",
+      "builtIn": true,
+      "apk": ""
+    },
+    {
+      "id": "rapp-tonstakers",
+      "name": "Tonstakers",
+      "url": "https://app.tonstakers.com",
+      "desc": "Liquid Staking: TON zu tsTON",
+      "by": "TGRAM",
+      "source": "https://github.com/RFOF-NETWORK/TGRAM",
+      "builtIn": true,
+      "apk": ""
+    },
+    {
+      "id": "rapp-tonkeeper",
+      "name": "Tonkeeper",
+      "url": "https://tonkeeper.com",
+      "desc": "Wallet für TON Connect",
+      "by": "TGRAM",
+      "source": "https://github.com/RFOF-NETWORK/TGRAM",
+      "builtIn": true,
+      "apk": ""
+    },
+    {
+      "id": "rapp-tonviewer",
+      "name": "Tonviewer",
+      "url": "https://tonviewer.com",
+      "desc": "Transaktionen und Contracts prüfen",
+      "by": "TGRAM",
+      "source": "https://github.com/RFOF-NETWORK/TGRAM",
+      "builtIn": true,
+      "apk": ""
+    },
+    {
+      "id": "rapp-toncenter",
+      "name": "TON Center",
+      "url": "https://toncenter.com",
+      "desc": "RPC für Kontostände und Vault",
+      "by": "TGRAM",
+      "source": "https://github.com/RFOF-NETWORK/TGRAM",
+      "builtIn": true,
+      "apk": ""
+    },
+    {
+      "id": "rapp-tonconsole",
+      "name": "TON Console",
+      "url": "https://tonconsole.com",
+      "desc": "API-Keys, Webhooks und Projekt-Verwaltung",
+      "by": "TGRAM",
+      "source": "https://github.com/RFOF-NETWORK/TGRAM",
+      "builtIn": true,
+      "apk": ""
+    },
+    {
+      "id": "rapp-telegram",
+      "name": "Telegram Mini-Apps",
+      "url": "https://core.telegram.org/bots/webapps",
+      "desc": "Mini-App-Plattform, Bot und Stars",
+      "by": "TGRAM",
+      "source": "https://github.com/RFOF-NETWORK/TGRAM",
+      "builtIn": true,
+      "apk": ""
+    },
+    {
+      "id": "rapp-tonscan",
+      "name": "Tonscan",
+      "url": "https://tonscan.org",
+      "desc": "Zweiter Explorer für Tx-Nachweise",
+      "by": "TGRAM",
+      "source": "https://github.com/RFOF-NETWORK/TGRAM",
+      "builtIn": true,
+      "apk": ""
+    },
+    {
+      "id": "rapp-tonexplorer",
+      "name": "TON Explorer",
+      "url": "https://explorer.toncoin.org",
+      "desc": "Offizieller Explorer der TON Foundation",
+      "by": "TGRAM",
+      "source": "https://github.com/RFOF-NETWORK/TGRAM",
+      "builtIn": true,
+      "apk": ""
+    },
+    {
+      "id": "rapp-geckoterminal",
+      "name": "GeckoTerminal",
+      "url": "https://www.geckoterminal.com/ton/pools",
+      "desc": "Pool-Charts und Volumen auf TON",
+      "by": "TGRAM",
+      "source": "https://github.com/RFOF-NETWORK/TGRAM",
+      "builtIn": true,
+      "apk": ""
+    },
+    {
+      "id": "rapp-dexscreener",
+      "name": "DexScreener",
+      "url": "https://dexscreener.com/ton",
+      "desc": "Neue Pairs und Live-Trades auf TON",
+      "by": "TGRAM",
+      "source": "https://github.com/RFOF-NETWORK/TGRAM",
+      "builtIn": true,
+      "apk": ""
+    },
+    {
+      "id": "rapp-tonapp",
+      "name": "TON App",
+      "url": "https://ton.app",
+      "desc": "Verzeichnis aller TON-Apps",
+      "by": "TGRAM",
+      "source": "https://github.com/RFOF-NETWORK/TGRAM",
+      "builtIn": true,
+      "apk": ""
+    }
+  ]
+}

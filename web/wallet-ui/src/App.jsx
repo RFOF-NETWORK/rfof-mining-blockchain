@@ -1432,6 +1432,30 @@ export default function App() {
             <button type="submit">{docsEp.method === "GET" ? "Abfragen" : "Ausführen"}</button>
           </form>
           {docsResult && <pre className={docsOk ? "docs-result ok" : "docs-result err"}>{docsResult}</pre>}
+          <section className="card">
+            <h3>TGRAM-Doku (zusammengeführt — kopiert und hinzugefügt, nichts entfernt)</h3>
+            <p className="docs-desc">
+              Die Doku-Zentrale der TGRAM-Mini-App bündelt dieselben Themen: Kabel-Box
+              (16 Steckdosen), TLPFG-Launchpad, Browser mit vereinter Registry, Stars,
+              KI-Wächter. Hier direkt ausführbar:
+            </p>
+            <p className="docs-desc">
+              <a href="https://rfof-network.github.io/TGRAM/app/index.html#docs" target="_blank" rel="noopener noreferrer">TGRAM-Doku öffnen</a>
+              {" · "}
+              <a href="https://rfof-network.github.io/TGRAM/app/index.html" target="_blank" rel="noopener noreferrer">TGRAM-Mini-App öffnen</a>
+            </p>
+          </section>
+          <section className="card">
+            <h3>PRAI-Doku (zusammengeführt — kopiert und hinzugefügt, nichts entfernt)</h3>
+            <p className="docs-desc">
+              Die PRAI-MTK-NEC-Website dokumentiert: Alchemy 14 APIs (Node, NFT,
+              Prices, Transfers), Byte-Matrix, Bonding Curves und souveräne Parität
+              sowie PRAI Guardian &amp; Axiome:
+            </p>
+            <p className="docs-desc">
+              <a href="https://rfof-network.github.io/PRAI-MTK-NEC/" target="_blank" rel="noopener noreferrer">PRAI-MTK-NEC öffnen</a>
+            </p>
+          </section>
         </section>
         )}
         {tab === "home" && (
@@ -1442,7 +1466,7 @@ export default function App() {
           </div>
         </section>
         )}
-        {tab === "appcenter" && <AppCenter accountKey={session || identity.account} />}
+        {tab === "appcenter" && <AppCenter accountKey={session || identity.account} tonAddress={tonAddress} />}
         {tab === "ai" && <AiHub />}
         {tab === "gaming" && <GamingHub />}
         <nav className="bottom-nav">
