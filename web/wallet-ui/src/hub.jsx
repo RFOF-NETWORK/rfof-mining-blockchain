@@ -1,9 +1,31 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 const STORE_KEY = "rfof.appcenter.v1";
-const ADMINS_KEY = "rfof.appcenter.admins";
-const ADMIN_CODE = "rfof-admin";
 const VOTES_TO_PUBLISH = 3;
+
+// Vereinte Registry: dieselbe Quelle wie TGRAM (rApp Center, Browser-Pane 3) und PRAI-MTK-NEC.
+// Gleiche rApps, gleiche Menge, gleiche Reihenfolge — geladen mit cache:'no-cache'.
+const REGISTRY_URL = "https://rfof-network.github.io/rfof-mining-blockchain/web/apps/rapp-registry.json";
+
+const safeUrl = (u) => (typeof u === "string" && /^https?:\/\//i.test(u) ? u : "");
+
+async function fetchRegistry() {
+  const res = await fetch(REGISTRY_URL, { cache: "no-cache" });
+  if (!res.ok) throw new Error("HTTP " + res.status);
+  return res.json();
+}
+
+// Admin ist festcodiert: nur diese zwei Owner-Adressen (Chefs von Widerstand) koennen Admin sein.
+// Es gibt keinen Admin-Code mehr, den jemand erraten oder kopieren koennte — Admin wird
+// ausschließlich durch den Wallet-Beweis einer dieser Adressen aktiv.
+const OWNER_ADDRESSES = [
+  "UQDk-1Gqc4YIC22LTAAZLxomhkyp-V52B0yaeHgmk3t9Lli6", // satoramy-on.ton
+  "UQBC897o_c95hU1CH0ehymckpE4m1C8wbn0EzMHnJC-_BpKW", // rfof-network-on.ton
+];
+function isOwnerAddress(a) {
+  const v = String(a || "").trim().toLowerCase();
+  return v.length > 0 && OWNER_ADDRESSES.some((o) => o.toLowerCase() === v);
+}
 
 const BASE_URL = "https://rfof-network.github.io/rfof-mining-blockchain";
 
@@ -105,27 +127,36 @@ function saveStore(store) {
   localStorage.setItem(STORE_KEY, JSON.stringify(store));
 }
 
-function isAdmin(accountKey) {
-  try {
-    return JSON.parse(localStorage.getItem(ADMINS_KEY) || "[]").includes(accountKey);
-  } catch (err) {
-    return false;
-  }
+function isAdmin(accountKey, tonAddress) {
+  return isOwnerAddress(accountKey) || isOwnerAddress(tonAddress);
 }
 
-function setAdmin(accountKey, on) {
-  const list = new Set(JSON.parse(localStorage.getItem(ADMINS_KEY) || "[]"));
-  if (on) list.add(accountKey);
-  else list.delete(accountKey);
-  localStorage.setItem(ADMINS_KEY, JSON.stringify([...list]));
-}
-
-export function AppCenter({ accountKey }) {
+export function AppCenter({ accountKey, tonAddress }) {
   const [store, setStore] = useState(loadStore);
-  const [admin, setAdminState] = useState(() => isAdmin(accountKey));
+  const [admin, setAdminState] = useState(() => isAdmin(accountKey, tonAddress));
   const [msg, setMsg] = useState("");
   const [msgOk, setMsgOk] = useState(true);
-  const [code, setCode] = useState("");
+
+  useEffect(() => {
+    setAdminState(isAdmin(accountKey, tonAddress));
+  }, [accountKey, tonAddress]);
+
+  useEffect(() => {
+    let alive = true;
+    fetchRegistry()
+      .then((data) => {
+        if (!alive || !Array.isArray(data.apps)) return;
+        const current = loadStore();
+        const own = current.apps.filter((a) => !a.builtIn && !data.apps.some((x) => x.id === a.id));
+        const merged = { ...current, apps: [...data.apps.map((a) => ({ ...a })), ...own] };
+        saveStore(merged);
+        setStore(merged);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   function say(text, isError) {
     setMsgOk(!isError);
@@ -196,17 +227,6 @@ export function AppCenter({ accountKey }) {
     setStore(next);
   }
 
-  function unlock(event) {
-    event.preventDefault();
-    if (code.trim() === ADMIN_CODE) {
-      setAdmin(accountKey, true);
-      setAdminState(true);
-      setCode("");
-      say("Admin-Freischaltung aktiv.");
-    } else {
-      say("Falscher Admin-Code.", true);
-    }
-  }
 
   return (
     <section className="card">
@@ -216,13 +236,11 @@ export function AppCenter({ accountKey }) {
         reichen Vorschläge ein, die per Voting ({VOTES_TO_PUBLISH} Stimmen) veröffentlicht werden.
       </p>
       {!admin && (
-        <form onSubmit={unlock} className="inline-form">
-          <label>
-            Admin-Code
-            <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Admin-Code eingeben" autoComplete="off" />
-          </label>
-          <button type="submit">Freischalten</button>
-        </form>
+        <p className="docs-hint">
+          Admin ist festcodiert: Admin ist ausschließlich die Owner-Wallet
+          (satoramy-on.ton oder rfof-network-on.ton). Verbinde die Owner-Wallet
+          per TON Connect, um die Admin-Session automatisch zu starten.
+        </p>
       )}
       {admin ? (
         <form onSubmit={onPublish}>
@@ -261,21 +279,34 @@ export function AppCenter({ accountKey }) {
       )}
       <h3>Apps ({store.apps.length})</h3>
       {store.apps.length === 0 && <div className="block muted">Noch keine Apps veröffentlicht.</div>}
-      {store.apps.map((app) => (
-        <div className="block addr-row" key={app.id}>
-          <span>
-            <b>{app.name}</b>
-            {app.builtIn && <span className="app-badge">vorinstalliert</span>}
-            {app.desc ? " · " + app.desc : ""}
-          </span>
-          <span className="addr-actions">
-            <a className="copy-btn" href={app.url} target="_blank" rel="noopener noreferrer">Öffnen</a>
-            {admin && !app.builtIn && (
-              <button className="copy-btn" type="button" onClick={() => removeApp(app.id)}>Entfernen</button>
-            )}
-          </span>
-        </div>
-      ))}
+      {store.apps.map((app) => {
+        const web = safeUrl(app.url);
+        const apk = safeUrl(app.apk);
+        return (
+          <div className="block addr-row" key={app.id}>
+            <span>
+              <b>{app.name}</b>
+              {app.builtIn ? <span className="app-badge">vorinstalliert</span> : <span className="app-badge">Voting</span>}
+              {app.desc ? " · " + app.desc : ""}
+            </span>
+            <span className="addr-actions">
+              {web ? (
+                <a className="copy-btn" href={web} target="_blank" rel="noopener noreferrer">Web</a>
+              ) : (
+                <span className="copy-btn">Web (ungültige URL)</span>
+              )}
+              {apk ? (
+                <a className="copy-btn" href={apk} target="_blank" rel="noopener noreferrer">APK</a>
+              ) : (
+                <span className="copy-btn">APK folgt</span>
+              )}
+              {admin && !app.builtIn && (
+                <button className="copy-btn" type="button" onClick={() => removeApp(app.id)}>Entfernen</button>
+              )}
+            </span>
+          </div>
+        );
+      })}
       <h3>Voting ({store.proposals.length})</h3>
       {store.proposals.length === 0 && <div className="block muted">Keine offenen Vorschläge.</div>}
       {store.proposals.map((p) => (
