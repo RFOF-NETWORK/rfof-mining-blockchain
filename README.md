@@ -740,3 +740,39 @@ sie sind Werkzeuge, keine dApps.
 2. PoWS-Score-Funktion festlegen und simulieren → `node/pows`, `simulator/`
 3. Cell/BOC-Spezifikation im Detail → `node/cell`, `crates/rfof-core`
 4. Prototyp-Code: erst Konsens-Simulation, dann Storage-Layer → erledigt
+
+## Ökosystem-Matrix (identisch in allen READMEs)
+
+Diese Matrix steht **wortgleich in allen Repos** — egal von wo aus man
+sie liest, das Bild ist dasselbe: vierzehn Knoten, ein Netz, eine Ordnung
+(**verbinden statt ersetzen**). Bestehendes bleibt, Neues wird parallel
+angeschlossen; so entsteht stetig mehr und das Netz wird stabiler.
+
+| # | Repo | Rolle im Netz | Connect-Punkt | Session | Grad |
+|---|------|---------------|---------------|---------|------|
+| 1 | [rfof-mining-blockchain](https://github.com/RFOF-NETWORK/rfof-mining-blockchain) | Zentrum: PoWS-Kette (Go), Wallet-UI, SDK/ABI, Unified rApp Center | Quelle des RFOF-Connect-Steckers + rApp-Registry (`web/apps/rapp-registry.json`) | `rfof.connect.v1` (Quelle) + on-chain `X-RFOF-Session` | 5 |
+| 2 | [TGRAM](https://github.com/RFOF-NETWORK/TGRAM) | Telegram Mini App: Trading, Launchpad, Mining, Stars, KI-Gateway | Kabel-Box (16 Steckdosen, `api/_rfof.js`) | `rfof.connect.v1` via Box + Supabase + Telegram initData | 5 |
+| 3 | [TON-Coin](https://github.com/RFOF-NETWORK/TON-Coin) | TON-dApp-Fundament: TonConnect, Swap, Launchpad, Global Profile API | TonConnect + ton_proof (TABU — korrekt) + Stecker-Anschluss vorbereitet | Telegram initData + GitHub Device-Flow | 5 |
+| 4 | [rfof-network.github.ton](https://github.com/RFOF-NETWORK/rfof-network.github.ton) | PRAI-Hub: Auth, BIP39, KI-Chat, RBAC, Contracts | Stecker gekoppelt (`_rfofPlug`/`_rfofUnplug` in auth.js) | Hub-Session (15 min, CSRF, Lockout) + `rfof.connect.v1` | 4 |
+| 5 | [PRAI-MTK-NEC](https://github.com/RFOF-NETWORK/PRAI-MTK-NEC) | AI-Studio-App + rApp-Center (Banking-rApp) + Alchemy-Demo | rApp in der Unified-Registry + Stecker-Anschluss | offen | 1 |
+| 6 | [RFOF-NETWORK-CORE](https://github.com/RFOF-NETWORK/RFOF-NETWORK-CORE) | Android-Basis-App + frontend + contracts | Stecker anschließbar | Skeleton | 1 |
+| 7 | [MajoranaQubitBytes-](https://github.com/RFOF-NETWORK/MajoranaQubitBytes-) | Quantum-Android-Skeleton | Stecker anschließbar | Skeleton | 1 |
+| 8 | [RFOF-NETWORK.github.io](https://github.com/RFOF-NETWORK/RFOF-NETWORK.github.io) | **Ebene über allem**: reine Domain-Oberseite, keine Entwicklung | — | statisch | TABU |
+| 9 | [aAgents-are-eAIs](https://github.com/RFOF-NETWORK/aAgents-are-eAIs) | CodeTrace & aAgent-Ökosystem: Code-Plagiat-Scanner, Post-Quantum-Genesis-Kette (`#0..#5`), Multi-Repo-Federation-Bridge | Nicht-invasive Adapter-Brücke (fremde CLIs bleiben unverändert) + Pages-Deploy | offen | 1 |
+| 10 | [SAI](https://github.com/RFOF-NETWORK/SAI) | Super Autonomous Intelligence: Website mit offiziellem TonConnect-Popup (UI 2.3.1, lokal unter `vendor/`) | TonConnect ohne `ton_proof` (Pages) — Admin-Login deaktiviert | offen | 1 |
+| 11 | [ASI-InterFace](https://github.com/RFOF-NETWORK/ASI-InterFace) | ASI-Interface-Website (ARCHITECTURE, AI-HANDOFF) | Stecker anschließbar (Pages via `.nojekyll`) | offen | 1 |
+| 12 | [cell-cloud-storage](https://github.com/RFOF-NETWORK/cell-cloud-storage) | Cell-Cloud-Storage: Frontend, Daten und Workflows | Stecker anschließbar (Pages-Deploy per Workflow) | offen | 1 |
+| 13 | [SVG-TOPOLOGICALY-DUAL-ENTITYS](https://github.com/RFOF-NETWORK/SVG-TOPOLOGICALY-DUAL-ENTITYS) | Kohärente KI-Agenten-Fork-Lineage-Bauart (v1.2): rein deklarative SVGs (SMIL/CSS) | — (statisch, Fork-Scan-CI) | statisch | 1 |
+| 14 | [Credits-Free.NET](https://github.com/RFOF-NETWORK/Credits-Free.NET) | RFOF-/NEC-Ökosystem-Dokumentation (proprietäre Lizenz) | — (statisch) | statisch | offen |
+| 15 | [AXF-Hexa-Bit-EM-Reactor](https://github.com/RFOF-NETWORK/AXF-Hexa-Bit-EM-Reactor) | AXF-Jetton (TEP-74): eigener Minter/Contract des Owners — privates Repo | Stecker anschließbar | offen | offen |
+
+Grad-Legende: **1** statisch + CI/Pages + Hygiene · **2** + Auth (eigen oder
+fremd, CSRF/Lockout) · **3** + Settings/Profil mit Maske · **4** +
+vereinheitlichte Session (`rfof.connect.v1`) · **5** + Kettendaten live
+(Node/ABI-Sockets, Cells, Transfers). Grad 1 → 4 schafft der eine
+RFOF-Connect-Stecker, ohne Design oder Theming anzutasten — jede Website
+behält ihr Gesicht, alle sprechen dieselbe Session-Sprache.
+
+Zeile 8 ist **TABU**: `RFOF-NETWORK.github.io` ist die Ebene über allem —
+dieses Repo wird niemals von uns bzw. der KI angefasst oder
+weiterentwickelt; es bleibt dauerhaft unberührt.
